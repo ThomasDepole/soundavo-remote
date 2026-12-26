@@ -69,17 +69,16 @@
 
     protected override async Task OnInitializedAsync()
     {
+        ZoneStatuses = AssignedZones.Select(z => new ZoneStatus { ZoneNumber = z }).ToList();
+        Amp.ZoneUpdated += ZoneUpdated;
+
         //stub out zone status for the assignged zones. Needed for ZoneUpdated to work correctly
         var zones = await Storage.GetStatus();
-        ZoneStatuses = (zones != null && zones.Any()) ?
-                        zones.Where(z => AssignedZones.Contains(z.ZoneNumber)).ToList() :
-                        AssignedZones.Select(z => new ZoneStatus { ZoneNumber = z }).ToList();
+        if (zones != null && zones.Any())
+            ZoneStatuses = zones.Where(z => AssignedZones.Contains(z.ZoneNumber)).ToList();
 
         //refresh the UI
         RefreshState();
-
-        //bind to zone updated event
-        Amp.ZoneUpdated += ZoneUpdated;
 
         await base.OnInitializedAsync();
     }
@@ -153,12 +152,7 @@
                 ZoneNumber = status.ZoneNumber,
                 Action = Power ? AmpCommandAction.PowerOn : AmpCommandAction.PowerOff
             });
-            status.PowerOn = Power;
-
         }
-
-        foreach (var status in statuses)
-            Amp.RaiseZoneUpdated(this, status);
 
         //send all requests to the amp service at once
         Amp.Request(requests);

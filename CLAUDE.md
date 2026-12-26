@@ -18,7 +18,7 @@ The solution is `SoundavoRemote/SoundavoRemote.sln`. The project folder is `Soun
 
 - `MauiProgram.cs` - DI registration. **Only** `GenericAmplifierControlService` is registered for `IAmplifierControlService`. The mock is commented out.
 - `Services/`
-  - `GenericAmplifierControlService.cs` - the real amp client. Also defines `ZoneStatus` (parses the status line). Command queue + background send.
+  - `GenericAmplifierControlService.cs` - the real amp client. Also defines `ZoneStatus` (parses the status line). One worker loop owns the sockets: sends queued commands, polls `?10` every second, reconnects, and reports `ConnectionState`. `Start()`/`Stop()` follow the app lifecycle.
   - `IAmplifierControlService.cs` - interface used by pages.
   - `MockedAmpControlService.cs` - offline mock (not registered).
   - `NetworkDiscoveryService.cs` - subnet ping + TCP scan for amps on port 8080.
@@ -65,7 +65,7 @@ Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 - Queue, dedupe and send through `GenericAmplifierControlService.Request(...)`. Don't add parallel send paths.
 - Persisted state goes through `StorageService` / `AppContextService`. Don't write files directly.
 - Use `Debug.WriteLine` for diagnostics, matching the existing code.
-- Use `async`/`await` for storage and discovery work. Don't block the UI thread (`TcpPortConnection.WriteData` is blocking, so run it off the UI thread).
+- Use `async`/`await` for storage and discovery work. Don't block the UI thread. Only the service's worker loop touches sockets; `GetStatus()` returns the cache.
 - Keep the MudBlazor component style used in `Pages/ChangeAmpConnection.razor` and `Components/` for new UI.
 
 - Keep `SafeAreaEdges="Container"` on `MainPage.xaml`. Without it, .NET 10 draws the page behind the Android status and navigation bars.
@@ -75,12 +75,12 @@ Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 
 These are current behaviour, not design. Check before assuming a feature works.
 
-1. **Fake data shown before connection.** `ZoneStatusCache.GetStatuses()` returns six hard-coded zones (for example Zone 1 at volume 10, Zone 3 powered off). `GenericAmplifierControlService.GetStatus()` returns this cache when there's no connection, so the UI can show invented state.
+1. **Placeholder data.** `ZoneStatusCache` still has six hard-coded zones. The service replaces them with the last stored status on `Start()`, so they only show on a first run before the first poll.
 2. **`Request()` throws for unsupported actions.** `HandleCommands` has no branch for `Mute`, `Bass` or `Treble`. It hits `default: throw new NotImplementedException` synchronously on the caller's thread. Only `PowerOn`, `PowerOff`, `Volumn` (sic) and `Source` are wired.
-3. **`_conns` is null until `OpenConnection()` runs.** `SetPowerOn`, `SetVolume` and similar will throw `NullReferenceException` if called earlier.
+3. **Commands are dropped while disconnected.** `Request()` does not queue them, so they are not replayed on reconnect; the controls snap back.
 4. **Custom zone names are overwritten.** `GetStatus()` renames every zone to `Zone{n}`, so names from `ZoneNameService` don't reach the status model.
 5. **Gain feature is a stub.** `AppContext.ZoneGains` is stored, but `ZoneGainControl` displays `Status.Volume`. Gains are not applied to any command.
-6. **Socket reuse after failure.** `TcpPortConnection` has no reconnect. `IsConnected` only reads `Socket.Connected`, which can stay true after the peer drops. A failed `Connect` leaves the same `Socket` object in place. Expect "stuck" connections after network hiccups.
+6. **`TcpPortConnection.IsConnected` is unreliable.** It can stay true after the peer drops. The service ignores it and treats a short status reply as a lost connection.
 7. **Discovery is /24-only and broad.** `IsPrivateNetwork` matches every `172.*` address, not only 172.16-31. Any non-/24 mask is treated as /24. It pings then TCP-probes 254 hosts per subnet.
 8. **Port is hard-coded.** `Pages/Index.razor` calls `SetAddress(ip, 8080)`. Discovery and manual connection also assume 8080.
 9. **Docs overstate some features.** `TECHNICAL_DOCUMENTATION.md` mentions rate-limiting volume changes, "secure local storage" as a guarantee, and fallback cache behaviour. Only the 50 ms sleep and `SecureStorage` exist in code.

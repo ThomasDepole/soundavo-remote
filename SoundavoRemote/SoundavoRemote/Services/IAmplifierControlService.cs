@@ -13,7 +13,10 @@ namespace SoundavoRemote.Services
         void Request(int ZoneNumber, AmpCommandAction action, int value = 0);
         List<ZoneStatus> GetStatus();
         void SetAddress(string ipAddress, params int[] tcpPorts);
-        Task OpenConnection();
+        void Start();
+        void Stop();
+        ConnectionState ConnectionState { get; }
+        event EventHandler<ConnectionState> ConnectionStateChanged;
         event EventHandler<ZoneStatus> ZoneUpdated;
         void RaiseZoneUpdated(object sender, ZoneStatus zoneStatus);
     }

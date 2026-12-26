@@ -14,7 +14,7 @@ Built to replace the manufacturer's app for amplifiers that share the same TCP c
 - **Zone control** - power, volume and source for each of the six zones.
 - **Group control** - master controls across zones.
 - **Custom names** - rename zones and sources.
-- **Connection status** - a status indicator with a reconnect action.
+- **Connection status** - polls the amplifier every second, shows the live state and reconnects automatically.
 
 Still in progress: presets, per-zone gain, and bass/treble/mute controls in the UI. See [CLAUDE.md](CLAUDE.md) for the current list of known gaps.
 
@@ -67,7 +67,7 @@ On first launch the app opens the connection setup page. Pick a discovered ampli
 
 - **No amplifiers found** - check the amplifier is powered on and on the same subnet. Try the manual IP entry.
 - **Test connection fails** - confirm the IP address and that port 8080 is reachable. Check the device firewall.
-- **Controls stop responding after a network change** - restart the app to reconnect. Automatic reconnect is not implemented yet.
+- **Status shows Disconnected** - the app retries every second. Check that the amplifier is powered and on the same network.
 - **Debug output** - the app writes diagnostics with `Debug.WriteLine`. Use the debugger output window in Visual Studio.
 
 ## Status

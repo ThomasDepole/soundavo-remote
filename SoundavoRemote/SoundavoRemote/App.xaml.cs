@@ -19,7 +19,7 @@ public partial class App : Application
 
     protected override void OnSleep()
     {
-        _amp.Dispose();
+        _amp.Stop();
         _ = _storage.SetStatus(_zoneCache.ZoneStatuses);
         base.OnSleep();
     }
@@ -27,7 +27,7 @@ public partial class App : Application
 
     protected override void OnResume()
     {
-        _amp.OpenConnection();
+        _amp.Start();
         base.OnResume();
     }
 }

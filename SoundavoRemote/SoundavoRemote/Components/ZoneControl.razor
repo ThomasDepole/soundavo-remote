@@ -78,6 +78,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Amp.ZoneUpdated += ZoneUpdated;
+
         var allStatus = await Storage.GetStatus();
         var zone = allStatus?.FirstOrDefault(z => z.ZoneNumber == ZoneNumber);
 
@@ -89,7 +91,6 @@
             RefreshState();
         }
 
-        Amp.ZoneUpdated += ZoneUpdated;
         await base.OnInitializedAsync();
     }
 

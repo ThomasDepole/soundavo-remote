@@ -102,15 +102,20 @@ namespace SoundavoRemote.Services
             return ZoneStatuses;
         }
 
-        public async Task OpenConnection()
+        public ConnectionState ConnectionState { get; private set; } = ConnectionState.Connecting;
+        public event EventHandler<ConnectionState>? ConnectionStateChanged;
+
+        public void Start()
         {
-            await Task.Run(async () => {
-                Debug.WriteLine("Starting Amp");
-                await Task.Delay(4000);
-                HasOpenConnection = true;
-                Debug.WriteLine("Amp Connection Open");
-            });
+            HasOpenConnection = true;
+            ConnectionState = ConnectionState.Connected;
+            ConnectionStateChanged?.Invoke(this, ConnectionState);
             HandleCommands();
+        }
+
+        public void Stop()
+        {
+            HasOpenConnection = false;
         }
 
         public void Request(int ZoneNumber, AmpCommandAction action, int value = 0)

@@ -21,13 +21,15 @@ namespace SoundavoRemote.Utils
     {
         private readonly string _ipAddress;
         private readonly int _port;
+        private readonly int _connectTimeoutMs;
         private readonly Socket _clientSocket;
         private readonly object _lock = new object();
         private const int SleepTime = 50; //ms
         public bool IsConnected => _clientSocket.Connected;
 
-        public TcpPortConnection(string ipAddress, int port)
+        public TcpPortConnection(string ipAddress, int port, int connectTimeoutMs = 300)
         {
+            _connectTimeoutMs = connectTimeoutMs;
             _ipAddress = ipAddress;
             _port = port;
             _clientSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) 
@@ -44,9 +46,8 @@ namespace SoundavoRemote.Utils
             {
                 if (!_clientSocket.Connected)
                 {
-                    // Set a shorter connection timeout for discovery
                     var connectTask = Task.Run(() => _clientSocket.Connect(IPAddress.Parse(_ipAddress), _port));
-                    if (!connectTask.Wait(300)) // 300ms connection timeout
+                    if (!connectTask.Wait(_connectTimeoutMs))
                     {
                         throw new SocketException(10060); // Connection timeout
                     }
@@ -62,6 +63,10 @@ namespace SoundavoRemote.Utils
             var sb = new StringBuilder();
             lock (_lock)
             {
+                //throw away anything left over from a reply that arrived late
+                while (_clientSocket.Available > 0)
+                    _clientSocket.Receive(new byte[_clientSocket.Available]);
+
                 _clientSocket.Send(Encoding.UTF8.GetBytes(data + "\r"));
                 try
                 {
