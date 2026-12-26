@@ -6,60 +6,43 @@
 @inject IAmplifierControlService Amp
 @inject StorageService Storage
 
-<div class="zone-control @(Expanded ? "expanded" : "") @(Power ? "powered" : "")">
-    <div class="background"></div>
-    <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
-    <div class="info" @onclick="ToggleExpandedView">
-        <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
-        <div class="zone-source">@SelectedSourceName</div>
-    </div>
-    <div class="power-switch">
-        <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
-    </div>
-    <div class="slider @(TouchActive ? "active" : "")">
-        <MudSlider 
-            Size="Size.Large" 
-            Color="Color.Warning"  
-            Min="1" Max="100" 
-            T="int" 
-            Value="Volumn" 
-            ValueChanged="ChangeVolumn"
-            @ontouchstart="Touchstart" 
-            @ontouchend="Touchend"  />
-    </div>
-</div>
-<div class="zone-expanded @(Expanded ? "expanded" : "")">
-    <div class="label source">
-        <span class="selected-source">
-            @if (SelectedSource >= 1 && SelectedSource <= 6)
-            {
-                @(SourceNames.SourceNames[SelectedSource - 1])
-            }
-        </span>
-    </div>
-    <MudSlider 
-        Size="Size.Medium" 
-        Color="Color.Success" 
-        Min="1" 
-        Max="6" 
-        Step="1" 
-        Value="SelectedSource"
-        T="int"
-        ValueChanged="ChangeSource"
-        TickMarks="true" />
-    <div class="label">Source</div>
+@Card(false)
 
-    <MudSlider Size="Size.Medium" Color="Color.Warning" Min="-7" Max="7" Value="0" Step="1" TickMarks="false" />
-    <div class="label">Balance</div>
-
-    <MudSlider Size="Size.Medium" Color="Color.Warning" Min="-7" Max="7" Value="5" Step="1" TickMarks="false" />
-    <div class="label">Treble</div>
-
-    <MudSlider Size="Size.Medium" Color="Color.Warning" Min="-7" Max="7" Value="1" Step="1" TickMarks="false" />
-    <div class="label">Bass</div>
-</div>
+@if (Expanded)
+{
+    <ControlSheet Header="Card(true)" SelectedSource="SelectedSource" SourceSelected="ChangeSource" OnClose="CloseSheet">
+        <SheetSlider Label="Balance" ValueText="@BalanceText" Min="-10" Max="10" Value="Balance" ValueChanged="ChangeBalance" />
+        <SheetSlider Label="Treble" ValueText="@ToneText(Treble)" Min="-7" Max="7" Value="Treble" ValueChanged="ChangeTreble" />
+        <SheetSlider Label="Bass" ValueText="@ToneText(Bass)" Min="-7" Max="7" Value="Bass" ValueChanged="ChangeBass" />
+    </ControlSheet>
+}
 
 @code {
+    //drawn on the home screen, and again as the header of the fullscreen controls
+    private RenderFragment Card(bool inSheet) =>
+        @<div class="zone-control @(inSheet ? "expanded" : "") @(Power ? "powered" : "")">
+            <div class="background"></div>
+            <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
+            <div class="info" @onclick="OpenSheet">
+                <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
+                <div class="zone-source">@SelectedSourceName</div>
+            </div>
+            <div class="power-switch">
+                <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
+            </div>
+            <div class="slider @(TouchActive ? "active" : "")">
+                <MudSlider 
+                    Size="Size.Large" 
+                    Color="Color.Warning"  
+                    Min="1" Max="100" 
+                    T="int" 
+                    Value="Volumn" 
+                    ValueChanged="ChangeVolumn"
+                    @ontouchstart="Touchstart" 
+                    @ontouchend="Touchend"  />
+            </div>
+        </div>;
+
     [Parameter]
     public int ZoneNumber { get; set; }
 
@@ -68,6 +51,9 @@
     public int Volumn { get; set; } = 0;
     public bool TouchActive { get; set; } = false;
     public int SelectedSource { get; set; } = 1;
+    public int Balance { get; set; }
+    public int Treble { get; set; }
+    public int Bass { get; set; }
     private ZoneStatus Status { get; set; } = new ZoneStatus();
     private readonly object _lock = new object();
 
@@ -134,6 +120,14 @@
                 hasChanges = true;
             }
 
+            if (Balance != Status.Balance || Treble != Status.Treble || Bass != Status.Bass)
+            {
+                Balance = Status.Balance;
+                Treble = Status.Treble;
+                Bass = Status.Bass;
+                hasChanges = true;
+            }
+
             //call the state changed if something was updated
             if(hasChanges)
                 StateHasChanged();
@@ -195,11 +189,50 @@
         Amp.Request(ZoneNumber, AmpCommandAction.Source, newSource);
     }
 
+    private void ChangeBalance(int value)
+    {
+        if (Balance == value) return;
+
+        Balance = value;
+        Amp.Request(ZoneNumber, AmpCommandAction.Balance, value);
+    }
+
+    private void ChangeTreble(int value)
+    {
+        if (Treble == value) return;
+
+        Treble = value;
+        Amp.Request(ZoneNumber, AmpCommandAction.Treble, value);
+    }
+
+    private void ChangeBass(int value)
+    {
+        if (Bass == value) return;
+
+        Bass = value;
+        Amp.Request(ZoneNumber, AmpCommandAction.Bass, value);
+    }
+
+    private string BalanceText => Balance switch
+    {
+        0 => "Center",
+        < 0 => $"Left {-Balance}",
+        _ => $"Right {Balance}"
+    };
+
+    private static string ToneText(int value) => value > 0 ? $"+{value} dB" : $"{value} dB";
+
     #region Volumn Animation
     
-    private void ToggleExpandedView()
+    private void OpenSheet()
     {
-        Expanded = !Expanded;
+        Expanded = true;
+    }
+
+    private void CloseSheet()
+    {
+        Expanded = false;
+        TouchActive = false;
     }
 
     private void Touchstart(TouchEventArgs e)

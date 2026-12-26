@@ -96,6 +96,15 @@ namespace SoundavoRemote.Services
                     case AmpCommandAction.Source:
                         zone.SelectedSource = cmd.Value;
                         break;
+                    case AmpCommandAction.Bass:
+                        zone.Bass = cmd.Value;
+                        break;
+                    case AmpCommandAction.Treble:
+                        zone.Treble = cmd.Value;
+                        break;
+                    case AmpCommandAction.Balance:
+                        zone.Balance = cmd.Value;
+                        break;
                     default: throw new NotImplementedException($"{cmd.Action} is not supported.");
                 }
                 ZoneUpdated?.Invoke(this, zone);
@@ -269,6 +278,15 @@ namespace SoundavoRemote.Services
                         break;
                     case AmpCommandAction.Source:
                         SetSource(cmd.Value, cmd.ZoneNumber);
+                        break;
+                    case AmpCommandAction.Bass:
+                        SetBass(cmd.Value + ZoneStatus.ToneOffset, cmd.ZoneNumber);
+                        break;
+                    case AmpCommandAction.Treble:
+                        SetTreble(cmd.Value + ZoneStatus.ToneOffset, cmd.ZoneNumber);
+                        break;
+                    case AmpCommandAction.Balance:
+                        SetBalance(cmd.Value + ZoneStatus.BalanceOffset, cmd.ZoneNumber);
                         break;
                 }
             }
@@ -478,6 +496,10 @@ namespace SoundavoRemote.Services
 
     public class ZoneStatus
     {
+        //the amp sends these unsigned; the app works with 0 as flat/center
+        public const int ToneOffset = 7;
+        public const int BalanceOffset = 10;
+
         public string Name { get; set; }
         public int ZoneNumber { get; set; }
         public bool PowerOn { get; set; }
@@ -488,6 +510,8 @@ namespace SoundavoRemote.Services
         public int VolumnPercent => VolumeUtils.VolumeToPercent(Volume);
         public int Bass { get; set; }
         public int Treble { get; set; }
+        /// <summary>-10 (left) to 10 (right)</summary>
+        public int Balance { get; set; }
 
         public ZoneStatus() { }
         public ZoneStatus(string data)
@@ -499,8 +523,9 @@ namespace SoundavoRemote.Services
             KeypadConnected = data.Substring(22, 1) == "1";
             SelectedSource = int.Parse(data.Substring(19, 2));
             Volume = int.Parse(data.Substring(11, 2));
-            Bass = int.Parse(data.Substring(15, 2)) - 7;
-            Treble = int.Parse(data.Substring(13, 2)) - 7;
+            Bass = int.Parse(data.Substring(15, 2)) - ToneOffset;
+            Treble = int.Parse(data.Substring(13, 2)) - ToneOffset;
+            Balance = int.Parse(data.Substring(17, 2)) - BalanceOffset;
         }
 
         public bool SameAs(ZoneStatus? other) =>
@@ -511,7 +536,8 @@ namespace SoundavoRemote.Services
             && SelectedSource == other.SelectedSource
             && Volume == other.Volume
             && Bass == other.Bass
-            && Treble == other.Treble;
+            && Treble == other.Treble
+            && Balance == other.Balance;
 
 		public override string ToString()
 		{

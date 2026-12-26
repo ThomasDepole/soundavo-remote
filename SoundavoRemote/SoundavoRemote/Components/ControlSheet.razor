@@ -1,0 +1,95 @@
+@implements IDisposable
+@inject SourceNamesService SourceNames
+@inject BackButtonService BackButton
+
+<div class="control-sheet">
+    <div class="scrim @(Holding ? "holding" : "")" @onclick="OnClose"></div>
+
+    <div class="source-area">
+        @if (Holding)
+        {
+            <ul class="source-cards">
+                @for (var i = 1; i <= SourceNames.SourceNames.Count; i++)
+                {
+                    <li class="@(i == ShownSource ? "active" : "")">
+                        <span class="number">@i</span>
+                        <span class="name">@SourceNames.SourceNames[i - 1]</span>
+                        @if (i == ShownSource)
+                        {
+                            <MudIcon Icon="@Icons.Material.Filled.Check" />
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="sheet">
+        <button type="button" class="back" @onclick="OnClose">
+            <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" />
+            Back to zones
+        </button>
+        <div class="panel">
+            @Header
+            <div class="controls">
+                <div class="source-slider"
+                     @onpointerdown="StartHold"
+                     @onpointerup="Release"
+                     @onpointercancel="Release"
+                     @onchange="Release">
+                    <SheetSlider Label="Source" ValueText="@ShownSourceName" Color="Color.Success" TickMarks="true"
+                                 Min="1" Max="6" Value="SliderValue" ValueChanged="PreviewSource" />
+                </div>
+                @ChildContent
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public RenderFragment? Header { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Null when the zones in a group are on different sources.</summary>
+    [Parameter] public int? SelectedSource { get; set; }
+    /// <summary>Raised once, when the slider is released on a different source.</summary>
+    [Parameter] public EventCallback<int> SourceSelected { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool Holding { get; set; }
+    private int? Preview { get; set; }
+
+    private int? ShownSource => Preview ?? SelectedSource;
+    private int SliderValue => ShownSource ?? 1;
+    private string ShownSourceName => ShownSource is int source ? SourceNames.SourceNames[source - 1] : "Mixed";
+
+    protected override void OnInitialized()
+    {
+        BackButton.Handler = () => InvokeAsync(() => OnClose.InvokeAsync());
+    }
+
+    public void Dispose()
+    {
+        BackButton.Handler = null;
+    }
+
+    private void StartHold() => Holding = true;
+
+    private void PreviewSource(int source)
+    {
+        //MudSlider also raises this when the value is set from outside
+        if (source == SliderValue) return;
+
+        Preview = source;
+    }
+
+    //pointerup and change can both fire for one release; only the first finds a preview
+    private async Task Release()
+    {
+        Holding = false;
+
+        var picked = Preview;
+        Preview = null;
+        if (picked != null && picked != SelectedSource)
+            await SourceSelected.InvokeAsync(picked.Value);
+    }
+}

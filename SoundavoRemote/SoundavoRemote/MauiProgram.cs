@@ -25,6 +25,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ZoneStatusCache>();
 		builder.Services.AddSingleton<ZoneNameService>();
 		builder.Services.AddSingleton<StorageService>();
+		builder.Services.AddSingleton<BackButtonService>();
 		builder.Services.AddSingleton<AppContextService>();
 
         builder.Services.AddMauiBlazorWebView();

@@ -1,0 +1,25 @@
+<div class="sheet-slider">
+    <div class="labels">
+        <span>@Label</span>
+        <span class="value">@ValueText</span>
+    </div>
+    <MudSlider Size="Size.Medium"
+               Color="Color"
+               Min="Min" Max="Max" Step="1"
+               T="int"
+               Value="Value"
+               ValueChanged="ValueChanged"
+               TickMarks="TickMarks"
+               aria-label="@Label" />
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = string.Empty;
+    [Parameter] public string ValueText { get; set; } = string.Empty;
+    [Parameter] public int Min { get; set; }
+    [Parameter] public int Max { get; set; }
+    [Parameter] public int Value { get; set; }
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+    [Parameter] public Color Color { get; set; } = Color.Warning;
+    [Parameter] public bool TickMarks { get; set; }
+}

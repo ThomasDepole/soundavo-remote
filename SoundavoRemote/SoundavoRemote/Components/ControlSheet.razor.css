@@ -1,0 +1,130 @@
+.control-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(10, 13, 18, 0.68);
+  transition: background-color 0.14s ease-out;
+  animation: sheet-fade 0.2s ease-out;
+}
+.scrim.holding {
+  background-color: rgba(10, 13, 18, 0.87);
+}
+
+/* The cards shrink to the height the controls leave. On very short screens they stop at a
+   readable size and cover the back button instead, never the source slider. */
+.source-area {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  padding: 16px 16px 12px;
+  pointer-events: none;
+}
+
+.source-cards {
+  display: flex;
+  flex-direction: column;
+  gap: min(8px, 1vh);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: sheet-fade 0.14s ease-out;
+}
+.source-cards li {
+  flex: 0 1 48px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: #434a55;
+  color: white;
+  font-size: 18px;
+  line-height: 1.1;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5);
+}
+.source-cards li.active {
+  background-color: #00c853;
+  color: #08140c;
+  font-weight: bold;
+}
+.source-cards .number {
+  width: 14px;
+  font-size: 14px;
+}
+.source-cards .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet {
+  position: relative;
+  z-index: 0;
+  flex: 0 1 auto;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 0 16px 20px;
+  animation: sheet-rise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 52px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 8px;
+  background-color: #222933;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.panel {
+  border-radius: 8px;
+  background-color: #434a55;
+}
+
+.controls {
+  padding: 20px 20px 8px;
+}
+
+/* keeps a sideways drag from being taken over as a scroll */
+.source-slider ::deep input {
+  touch-action: none;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim, .source-cards, .sheet {
+    animation: none;
+  }
+}

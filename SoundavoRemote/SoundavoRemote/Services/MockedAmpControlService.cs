@@ -167,6 +167,15 @@ namespace SoundavoRemote.Services
                     case AmpCommandAction.Source:
                         GetZone(cmd.ZoneNumber).SelectedSource = cmd.Value;
                         break;
+                    case AmpCommandAction.Bass:
+                        GetZone(cmd.ZoneNumber).Bass = cmd.Value;
+                        break;
+                    case AmpCommandAction.Treble:
+                        GetZone(cmd.ZoneNumber).Treble = cmd.Value;
+                        break;
+                    case AmpCommandAction.Balance:
+                        GetZone(cmd.ZoneNumber).Balance = cmd.Value;
+                        break;
                     default: throw new NotImplementedException($"{cmd.Action} is not supported."); break;
                 }
 

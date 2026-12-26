@@ -5,52 +5,38 @@
 @inject IAmplifierControlService Amp
 @inject StorageService Storage
 
-<div class="zone-control @(Expanded ? "expanded" : "") @(Power ? "powered" : "")">
-    <div class="background"></div>
-    <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
-    <div class="info" @onclick="ToggleExpandedView">
-        <div class="zone-name">@GroupName</div>
-        <div class="zone-source">@SelectedSourceName</div>
-    </div>
-    <div class="power-switch">
-        <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
-    </div>
-    <div class="slider @(TouchActive ? "active" : "")">
-        <MudSlider Size="Size.Large"
-                   Color="Color.Warning"
-                   Min="1" Max="100"
-                   T="int"
-                   Value="Volumn"
-                   ValueChanged="ChangeVolumn"
-                   @ontouchstart="Touchstart"
-                   @ontouchend="Touchend" />
-    </div>
-</div>
-<div class="zone-expanded @(Expanded ? "expanded" : "")">
-    <div class="label source">
-        <span class="selected-source">
-            @if (SelectedSource != null && SelectedSource >= 1 && SelectedSource <= 6)
-            {
-                @(SourceNames.SourceNames[SelectedSource.Value - 1])
-            }else{
-                <span>Loading</span>
-            }
-        </span>
-    </div>
-    <MudSlider 
-        Size="Size.Medium" 
-        Color="Color.Success" 
-        Min="1" 
-        Max="6" 
-        Value="SelectedSource"
-        T="int?"
-        ValueChanged="ChangeSource"
-        Step="1" 
-        TickMarks="true" />
-    <div class="label">Source</div>
-</div>
+@Card(false)
+
+@if (Expanded)
+{
+    <ControlSheet Header="Card(true)" SelectedSource="SelectedSource" SourceSelected="ChangeSource" OnClose="CloseSheet" />
+}
 
 @code {
+    //drawn on the home screen, and again as the header of the fullscreen controls
+    private RenderFragment Card(bool inSheet) =>
+        @<div class="zone-control @(inSheet ? "expanded" : "") @(Power ? "powered" : "")">
+            <div class="background"></div>
+            <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
+            <div class="info" @onclick="OpenSheet">
+                <div class="zone-name">@GroupName</div>
+                <div class="zone-source">@SelectedSourceName</div>
+            </div>
+            <div class="power-switch">
+                <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
+            </div>
+            <div class="slider @(TouchActive ? "active" : "")">
+                <MudSlider Size="Size.Large"
+                           Color="Color.Warning"
+                           Min="1" Max="100"
+                           T="int"
+                           Value="Volumn"
+                           ValueChanged="ChangeVolumn"
+                           @ontouchstart="Touchstart"
+                           @ontouchend="Touchend" />
+            </div>
+        </div>;
+
     [Parameter]
     public int[] AssignedZones { get; set; } = { 1, 2, 3, 5, 6 }; //todo add 4 back in the zones
     [Parameter]
@@ -198,13 +184,12 @@
         Amp.Request(requests);
     }
 
-    private void ChangeSource(int? newSource)
+    private void ChangeSource(int newSource)
     {
         if (SelectedSource == newSource) return;
-        if (newSource == null) return;
 
         SelectedSource = newSource;
-        SelectedSourceName = SourceNames.SourceNames[newSource.Value - 1];
+        SelectedSourceName = SourceNames.SourceNames[newSource - 1];
 
         var statuses = Amp.GetStatus();
         var requests = new List<AmpCommand>();
@@ -215,10 +200,6 @@
             {
                 if (AssignedZones.Contains(status.ZoneNumber) == false) continue;
 
-                //let other UI components know the status has changed
-                status.SelectedSource = newSource.Value;
-                Amp.RaiseZoneUpdated(this, status);
-
                 //we don't send the command for zones that are off
                 if (status.PowerOn == false)
                     continue;
@@ -228,7 +209,7 @@
                     {
                         ZoneNumber = status.ZoneNumber,
                         Action = AmpCommandAction.Source,
-                        Value = newSource.Value
+                        Value = newSource
                     });
             }
             catch (Exception e)
@@ -237,15 +218,28 @@
             }
         }
 
+        //every zone is off, so there is nothing to change
+        if (requests.Count == 0)
+        {
+            RefreshState();
+            return;
+        }
+
         Debug.WriteLine($"Master: ChangeSource = {SelectedSourceName}");
         Amp.Request(requests);
     }
 
     #region Volumn Animation
 
-    private void ToggleExpandedView()
+    private void OpenSheet()
     {
-        Expanded = !Expanded;
+        Expanded = true;
+    }
+
+    private void CloseSheet()
+    {
+        Expanded = false;
+        TouchActive = false;
     }
 
     private void Touchstart(TouchEventArgs e)

@@ -184,7 +184,7 @@ This document provides a comprehensive reference for the serial communication pr
 - `<12BL05\r` - Set Zone 2 balance to L5 (left bias)
 - `<13BL15\r` - Set Zone 3 balance to R5 (right bias)
 
-**Note:** Balance settings are supported by the command protocol but are not returned in status queries on this amplifier model.
+**Note:** Status replies appear to include balance at positions 17-18. See the status line breakdown below.
 
 ## Status Query Commands
 
@@ -230,10 +230,9 @@ Each line represents one zone with a compact numeric format:
 - **Volume Level** (pos 11-12): `00-38` (amplifier volume scale)
 - **Treble Setting** (pos 13-14): `00-14` (subtract 7 for -7 to +7 dB range)
 - **Bass Setting** (pos 15-16): `00-14` (subtract 7 for -7 to +7 dB range)
+- **Balance Setting** (pos 17-18): `00-20` (subtract 10 for -10 left to +10 right). Inferred from the sample replies, which all read `10` (center); not yet confirmed on hardware.
 - **Selected Source** (pos 19-20): `01-06` (source 1-6)
 - **Keypad Connected** (pos 22): `1` = connected, `0` = disconnected
-
-**Note:** Balance information is not included in this amplifier's response format.
 
 ### Get Individual Zone Status
 ```

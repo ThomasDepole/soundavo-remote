@@ -30,6 +30,7 @@ namespace SoundavoRemote.Models
         Source,
         Treble,
         Bass,
+        Balance,
         Mute
     }
 }

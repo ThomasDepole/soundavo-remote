@@ -24,13 +24,14 @@ The solution is `SoundavoRemote/SoundavoRemote.sln`. The project folder is `Soun
   - `NetworkDiscoveryService.cs` - subnet ping + TCP scan for amps on port 8080.
   - `AppContextService.cs` - persisted app state (`AmpIP`, zone names, gains).
   - `ZoneNameService.cs`, `SourceNamesService.cs` - custom labels.
+  - `BackButtonService.cs` - lets an open `ControlSheet` take the Android back button; `Platforms/Android/MainActivity.cs` asks it before the web view.
   - `StorageService.cs` - wraps MAUI `SecureStorage` + Newtonsoft JSON.
   - `ZoneStatusCache.cs` - in-memory status. **Contains hard-coded fake zones**, see Known issues.
 - `Utils/TcpPortConnection.cs` - socket wrapper (send `data + "\r"`, read until expected line count, strip `#`).
 - `Utils/VolumeUtils.cs` - percent (0-100) <-> amp volume (0-38).
 - `Models/` - `AmpCommand` (+ `AmpCommandAction` enum), `DiscoveredAmplifier`.
 - `Pages/` - routes: `/` (Index, zone control), `/changeampconnection` (discovery + manual IP), `/Presets` (stub), `/GainSettings` (stub-ish), `/settings`, `/settings/zonenames`, `/settings/sourcenames`.
-- `Components/` - `ZoneControl`, `GroupedControl` (master controls), `ZoneGainControl`, `ConnectionStatus`, `NavItem`.
+- `Components/` - `ZoneControl`, `GroupedControl` (master controls), `ControlSheet` (fullscreen controls opened by tapping a zone or Master; shows the source cards while the source slider is held and raises `SourceSelected` once, on release), `SheetSlider`, `ZoneGainControl`, `ConnectionStatus`, `NavItem`.
 - `Shared/` - `MainLayout`, `BottomNav`, `SurveyPrompt` (template leftover).
 - `Platforms/` - per-OS entry points and manifests (Android, iOS, MacCatalyst, Windows, Tizen).
 - `Data/` - template leftovers (`WeatherForecastService`). Safe to delete if unused.
@@ -53,7 +54,7 @@ Styles: several components have `.razor.css` plus `.razor.scss` and `.razor.min.
 Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 
 - Control: `<1{zone}{CMD}{value}\r`. Zone digit: `1`-`6` for a single controller, `0` = all zones on that controller. Commands: `PR` (power 00/01), `MU` (mute 00/01), `VO` (volume 00-38), `CH` (source 01-06), `BS` (bass 00-14), `TR` (treble 00-14), `BL` (balance 00-20).
-- Status: send `?10\r`. Response is `>` + zone lines. Index positions (0-based in code): zone `[2]`, power `[6]`, mute `[8]`, volume `[11..12]`, treble `[13..14]`, bass `[15..16]`, source `[19..20]`, keypad `[22]`. Bass and treble are stored as `value - 7` for display (-7..+7 dB).
+- Status: send `?10\r`. Response is `>` + zone lines. Index positions (0-based in code): zone `[2]`, power `[6]`, mute `[8]`, volume `[11..12]`, treble `[13..14]`, bass `[15..16]`, balance `[17..18]`, source `[19..20]`, keypad `[22]`. Bass and treble are stored as `value - 7` for display (-7..+7 dB), and balance as `value - 10` (-10 left..+10 right).
 - Volume: the amp uses 0-38 raw. The UI uses 0-100%. Convert with `VolumeUtils` (`PercentToVolume`, `VolumeToPercent`). Do not hand-roll the math.
 - Expanded systems: controller = `(zone - 1) / 6`, local zone = `(zone - 1) % 6 + 1`. The code supports this in `GenericAmplifierControlService`, but the UI only connects to one port (8080) today.
 - Responses end with `\r\n`. A `#` can appear in responses and is stripped in `TcpPortConnection`.
@@ -76,7 +77,7 @@ Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 These are current behaviour, not design. Check before assuming a feature works.
 
 1. **Placeholder data.** `ZoneStatusCache` still has six hard-coded zones. The service replaces them with the last stored status on `Start()`, so they only show on a first run before the first poll.
-2. **`Request()` throws for unsupported actions.** `HandleCommands` has no branch for `Mute`, `Bass` or `Treble`. It hits `default: throw new NotImplementedException` synchronously on the caller's thread. Only `PowerOn`, `PowerOff`, `Volumn` (sic) and `Source` are wired.
+2. **`Request()` throws for unsupported actions.** `Mute` is not wired and hits `default: throw new NotImplementedException` synchronously on the caller's thread.
 3. **Commands are dropped while disconnected.** `Request()` does not queue them, so they are not replayed on reconnect; the controls snap back.
 4. **Custom zone names are overwritten.** `GetStatus()` renames every zone to `Zone{n}`, so names from `ZoneNameService` don't reach the status model.
 5. **Gain feature is a stub.** `AppContext.ZoneGains` is stored, but `ZoneGainControl` displays `Status.Volume`. Gains are not applied to any command.
@@ -85,7 +86,8 @@ These are current behaviour, not design. Check before assuming a feature works.
 8. **Port is hard-coded.** `Pages/Index.razor` calls `SetAddress(ip, 8080)`. Discovery and manual connection also assume 8080.
 9. **Docs overstate some features.** `TECHNICAL_DOCUMENTATION.md` mentions rate-limiting volume changes, "secure local storage" as a guarantee, and fallback cache behaviour. Only the 50 ms sleep and `SecureStorage` exist in code.
 10. **Template leftovers.** `Data/WeatherForecastService.cs`, `Shared/SurveyPrompt.razor` and the Weather page are unused scaffolding.
-11. **Zone-to-controller routing is untested.** The multi-controller code path has not been exercised against hardware.
+11. **Balance status is unconfirmed on hardware.** Positions `[17..18]` are inferred from the sample replies (all `10`, center). If a real amp doesn't report balance there, the slider will jump back after the next poll.
+12. **Zone-to-controller routing is untested.** The multi-controller code path has not been exercised against hardware.
 
 ## Working agreements for this repo
 
