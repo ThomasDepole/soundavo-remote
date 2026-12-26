@@ -20,19 +20,19 @@ Still in progress: presets, per-zone gain, and bass/treble/mute controls in the 
 
 ## Requirements
 
-- Visual Studio 2022 with the **.NET MAUI** workload, or the .NET 8 SDK with `dotnet workload install maui`.
+- Visual Studio 2026 with the **.NET MAUI** workload, or the .NET 10 SDK with `dotnet workload install maui`.
 - A Windows, Android, iOS or macOS target to build for.
 - The amplifier on the same network as the device, with its network control enabled.
 
 ## Build and run
 
-Open `SoundavoRemote.sln` in Visual Studio and choose a target, or from a terminal:
+Open `SoundavoRemote/SoundavoRemote.sln` in Visual Studio and choose a target, or from a terminal:
 
 ```powershell
-dotnet build SoundavoRemote/SoundavoRemote.csproj -f net8.0-windows10.0.19041.0
+dotnet build SoundavoRemote/SoundavoRemote/SoundavoRemote.csproj -f net10.0-android -t:Run
 ```
 
-To run on Windows, start the `SoundavoRemote` project with the Windows target.
+To run on Android, pick an emulator or device in Visual Studio and start the project. `-t:Run` above needs one already running.
 
 On first launch the app opens the connection setup page. Pick a discovered amplifier, or enter its IP address and test the connection. The address is saved, so the next launch connects straight away.
 
@@ -40,21 +40,21 @@ On first launch the app opens the connection setup page. Pick a discovered ampli
 
 | Path | Purpose |
 | --- | --- |
-| `SoundavoRemote.sln` | Solution file |
-| `SoundavoRemote/` | The MAUI project |
-| `SoundavoRemote/Services/` | Amplifier client, discovery, storage, app state |
-| `SoundavoRemote/Utils/` | TCP socket wrapper and volume conversion |
-| `SoundavoRemote/Models/` | Command and discovery models |
-| `SoundavoRemote/Pages/` | Routed pages (home, connection setup, settings) |
-| `SoundavoRemote/Components/` | Reusable zone and group controls |
-| `SoundavoRemote/Platforms/` | Per-OS entry points and manifests |
+| `SoundavoRemote/SoundavoRemote.sln` | Solution file |
+| `SoundavoRemote/SoundavoRemote/` | The MAUI project |
+| `SoundavoRemote/SoundavoRemote/Services/` | Amplifier client, discovery, storage, app state |
+| `SoundavoRemote/SoundavoRemote/Utils/` | TCP socket wrapper and volume conversion |
+| `SoundavoRemote/SoundavoRemote/Models/` | Command and discovery models |
+| `SoundavoRemote/SoundavoRemote/Pages/` | Routed pages (home, connection setup, settings) |
+| `SoundavoRemote/SoundavoRemote/Components/` | Reusable zone and group controls |
+| `SoundavoRemote/SoundavoRemote/Platforms/` | Per-OS entry points and manifests |
 
 ## Documentation
 
 - [CLAUDE.md](CLAUDE.md) - architecture, conventions and known issues for developers and AI assistants.
-- [SERIAL_PROTOCOL_REFERENCE.md](SoundavoRemote/SERIAL_PROTOCOL_REFERENCE.md) - the amplifier command protocol. The source of truth for command formats.
-- [TECHNICAL_DOCUMENTATION.md](SoundavoRemote/TECHNICAL_DOCUMENTATION.md) - application architecture. Some sections describe planned behaviour; CLAUDE.md lists where the code differs.
-- [NETWORK_DISCOVERY_IMPLEMENTATION.md](SoundavoRemote/NETWORK_DISCOVERY_IMPLEMENTATION.md) - how discovery works.
+- [SERIAL_PROTOCOL_REFERENCE.md](SoundavoRemote/SoundavoRemote/SERIAL_PROTOCOL_REFERENCE.md) - the amplifier command protocol. The source of truth for command formats.
+- [TECHNICAL_DOCUMENTATION.md](SoundavoRemote/SoundavoRemote/TECHNICAL_DOCUMENTATION.md) - application architecture. Some sections describe planned behaviour; CLAUDE.md lists where the code differs.
+- [NETWORK_DISCOVERY_IMPLEMENTATION.md](SoundavoRemote/SoundavoRemote/NETWORK_DISCOVERY_IMPLEMENTATION.md) - how discovery works.
 
 ## Protocol at a glance
 

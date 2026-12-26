@@ -4,7 +4,7 @@ Context for Claude Code working in this repo. Read this first, then `README.md`.
 
 ## What this is
 
-SoundavoRemote is a .NET 8 MAUI Blazor Hybrid app that controls a 6-zone whole-home amplifier over TCP/IP (raw socket, port 8080). It replaces the manufacturer's app for amplifiers that share one serial protocol:
+SoundavoRemote is a .NET 10 MAUI Blazor Hybrid app that controls a 6-zone whole-home amplifier over TCP/IP (raw socket, port 8080). It replaces the manufacturer's app for amplifiers that share one serial protocol:
 
 - Soundavo WS66i (primary target)
 - Monoprice 6-Zone Home Audio Multizone Controller
@@ -14,7 +14,7 @@ The app is a single MAUI project. UI is Razor components rendered in a `BlazorWe
 
 ## Layout
 
-Solution root is this folder (`SoundavoRemote.sln` next to this file). Project folder is `SoundavoRemote/`.
+The solution is `SoundavoRemote/SoundavoRemote.sln`. The project folder is `SoundavoRemote/SoundavoRemote/`; paths below are relative to it.
 
 - `MauiProgram.cs` - DI registration. **Only** `GenericAmplifierControlService` is registered for `IAmplifierControlService`. The mock is commented out.
 - `Services/`
@@ -41,11 +41,11 @@ Styles: several components have `.razor.css` plus `.razor.scss` and `.razor.min.
 
 ## Build and run
 
-- Requires the .NET 8 SDK and the MAUI workload (`dotnet workload install maui`).
-- Targets: `net8.0-android`, `net8.0-ios`, `net8.0-maccatalyst`, plus `net8.0-windows10.0.19041.0` on Windows hosts.
-- Windows: `dotnet build SoundavoRemote/SoundavoRemote.csproj -f net8.0-windows10.0.19041.0`, or run from Visual Studio with the Windows target.
+- Requires the .NET 10 SDK and the MAUI workload (`dotnet workload install maui`).
+- Targets: `net10.0-android`, `net10.0-ios`, `net10.0-maccatalyst`, plus `net10.0-windows10.0.19041.0` on Windows hosts.
+- Android: `dotnet build SoundavoRemote/SoundavoRemote/SoundavoRemote.csproj -f net10.0-android`; add `-t:Run` to deploy to a running emulator or device. Android is the current priority.
 - Tizen is commented out in the csproj.
-- `bin/` and `obj/` are stale. The `obj/` folder contains `net6.0-windows` outputs even though the csproj targets net8.0. Treat them as build junk; don't read from them.
+- `bin/` and `obj/` are stale. The `obj/` folder contains `net6.0-windows` outputs even though the csproj targets net10.0. Treat them as build junk; don't read from them.
 - No test project exists. Verify protocol changes by reasoning against `SERIAL_PROTOCOL_REFERENCE.md`, or by running the app against a real amp.
 
 ## Amplifier protocol essentials
@@ -68,6 +68,9 @@ Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 - Use `async`/`await` for storage and discovery work. Don't block the UI thread (`TcpPortConnection.WriteData` is blocking, so run it off the UI thread).
 - Keep the MudBlazor component style used in `Pages/ChangeAmpConnection.razor` and `Components/` for new UI.
 
+- Keep `SafeAreaEdges="Container"` on `MainPage.xaml`. Without it, .NET 10 draws the page behind the Android status and navigation bars.
+- Emulator: with 1.5 GB of RAM the Pixel 5 AVD stayed on the splash screen for minutes. It started normally with `-memory 4096`.
+
 ## Known issues (verified by reading the code)
 
 These are current behaviour, not design. Check before assuming a feature works.
@@ -86,7 +89,7 @@ These are current behaviour, not design. Check before assuming a feature works.
 
 ## Working agreements for this repo
 
-- Don't commit `bin/`, `obj/`, `.vs/`, `*.user`, or anything with credentials. The repo is not a git repo at the time of writing; ask before running `git init`.
+- Don't commit `bin/`, `obj/`, `.vs/`, `*.user`, or anything with credentials. The repo is under git, on `main`.
 - Fix protocol bugs in `GenericAmplifierControlService` / `ZoneStatus` / `TcpPortConnection`, and update `SERIAL_PROTOCOL_REFERENCE.md` in the same change.
 - When you change a documented behaviour, update the matching design doc, or note in the doc that it is aspirational.
 - The owner is working with the amp on their home network. Be careful with commands that change amp state (power, source, volume) in any test code: use a single zone and restore it afterward.
