@@ -1,0 +1,30 @@
+﻿[
+  {
+    "outputFile": "Components/ZoneControl.razor.css",
+    "inputFile": "Components/ZoneControl.razor.scss"
+  },
+  {
+    "outputFile": "wwwroot/css/app.css",
+    "inputFile": "wwwroot/css/app.scss"
+  },
+  {
+    "outputFile": "Components/MasterController.razor.css",
+    "inputFile": "Components/MasterController.razor.scss"
+  },
+  {
+    "outputFile": "Pages/Index.razor.css",
+    "inputFile": "Pages/Index.razor.scss"
+  },
+  {
+    "outputFile": "Shared/MainLayout.razor.css",
+    "inputFile": "Shared/MainLayout.razor.scss"
+  },
+  {
+    "outputFile": "Components/ZoneGainControl.razor.css",
+    "inputFile": "Components/ZoneGainControl.razor.scss"
+  },
+  {
+    "outputFile": "Shared/BottomNav.razor.css",
+    "inputFile": "Shared/BottomNav.razor.scss"
+  }
+]

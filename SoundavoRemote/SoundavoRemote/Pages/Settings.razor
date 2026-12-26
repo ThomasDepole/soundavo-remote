@@ -1,0 +1,52 @@
+﻿@page "/settings"
+
+<div class="settings-page">
+    <div class="settings-header">
+        <h3>Settings</h3>
+        <p>Configure your amplifier and application preferences</p>
+    </div>
+
+    <div class="settings-nav">
+        <div class="nav-section">
+            <h4>Audio Configuration</h4>
+            <div class="nav-links">
+                <a href="/settings/zonenames" class="nav-link">
+                    <MudIcon Icon="@Icons.Material.Filled.Speaker" Size="Size.Small" />
+                    <span>Zone Names</span>
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="chevron" />
+                </a>
+                <a href="/settings/sourcenames" class="nav-link">
+                    <MudIcon Icon="@Icons.Material.Filled.Input" Size="Size.Small" />
+                    <span>Source Names</span>
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="chevron" />
+                </a>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <h4>Connection</h4>
+            <div class="nav-links">
+                <a href="/changeampconnection" class="nav-link">
+                    <MudIcon Icon="@Icons.Material.Filled.Wifi" Size="Size.Small" />
+                    <span>Amplifier Connection</span>
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="chevron" />
+                </a>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <h4>Advanced</h4>
+            <div class="nav-links">
+                <a href="/gainsettings" class="nav-link">
+                    <MudIcon Icon="@Icons.Material.Filled.Tune" Size="Size.Small" />
+                    <span>Zone Gain Adjustments</span>
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="chevron" />
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+
+}

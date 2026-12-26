@@ -1,0 +1,75 @@
+# SoundavoRemote
+
+A .NET MAUI Blazor app for controlling a 6-zone whole-home amplifier over the network. It runs on Android, iOS, macOS (Catalyst) and Windows from one codebase.
+
+Built to replace the manufacturer's app for amplifiers that share the same TCP command protocol:
+
+- Soundavo WS66i (primary target)
+- Monoprice 6-Zone Home Audio Multizone Controller
+- McLelland MAP-800HD
+
+## Features
+
+- **Discovery** - scans the local subnet for amplifiers listening on port 8080, or connect with a manual IP address.
+- **Zone control** - power, volume and source for each of the six zones.
+- **Group control** - master controls across zones.
+- **Custom names** - rename zones and sources.
+- **Connection status** - a status indicator with a reconnect action.
+
+Still in progress: presets, per-zone gain, and bass/treble/mute controls in the UI. See [CLAUDE.md](CLAUDE.md) for the current list of known gaps.
+
+## Requirements
+
+- Visual Studio 2022 with the **.NET MAUI** workload, or the .NET 8 SDK with `dotnet workload install maui`.
+- A Windows, Android, iOS or macOS target to build for.
+- The amplifier on the same network as the device, with its network control enabled.
+
+## Build and run
+
+Open `SoundavoRemote.sln` in Visual Studio and choose a target, or from a terminal:
+
+```powershell
+dotnet build SoundavoRemote/SoundavoRemote.csproj -f net8.0-windows10.0.19041.0
+```
+
+To run on Windows, start the `SoundavoRemote` project with the Windows target.
+
+On first launch the app opens the connection setup page. Pick a discovered amplifier, or enter its IP address and test the connection. The address is saved, so the next launch connects straight away.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `SoundavoRemote.sln` | Solution file |
+| `SoundavoRemote/` | The MAUI project |
+| `SoundavoRemote/Services/` | Amplifier client, discovery, storage, app state |
+| `SoundavoRemote/Utils/` | TCP socket wrapper and volume conversion |
+| `SoundavoRemote/Models/` | Command and discovery models |
+| `SoundavoRemote/Pages/` | Routed pages (home, connection setup, settings) |
+| `SoundavoRemote/Components/` | Reusable zone and group controls |
+| `SoundavoRemote/Platforms/` | Per-OS entry points and manifests |
+
+## Documentation
+
+- [CLAUDE.md](CLAUDE.md) - architecture, conventions and known issues for developers and AI assistants.
+- [SERIAL_PROTOCOL_REFERENCE.md](SoundavoRemote/SERIAL_PROTOCOL_REFERENCE.md) - the amplifier command protocol. The source of truth for command formats.
+- [TECHNICAL_DOCUMENTATION.md](SoundavoRemote/TECHNICAL_DOCUMENTATION.md) - application architecture. Some sections describe planned behaviour; CLAUDE.md lists where the code differs.
+- [NETWORK_DISCOVERY_IMPLEMENTATION.md](SoundavoRemote/NETWORK_DISCOVERY_IMPLEMENTATION.md) - how discovery works.
+
+## Protocol at a glance
+
+- Raw TCP to the amplifier on port 8080, ASCII, commands terminated with `\r`.
+- Control: `<1{zone}{CMD}{value}\r`, for example `<11VO15\r` sets zone 1 to volume 15.
+- Status: `?10\r` returns one line per zone.
+- Volume is 0-38 on the amplifier and 0-100% in the UI.
+
+## Troubleshooting
+
+- **No amplifiers found** - check the amplifier is powered on and on the same subnet. Try the manual IP entry.
+- **Test connection fails** - confirm the IP address and that port 8080 is reachable. Check the device firewall.
+- **Controls stop responding after a network change** - restart the app to reconnect. Automatic reconnect is not implemented yet.
+- **Debug output** - the app writes diagnostics with `Debug.WriteLine`. Use the debugger output window in Visual Studio.
+
+## Status
+
+Early-stage personal project. Not published to any app store.

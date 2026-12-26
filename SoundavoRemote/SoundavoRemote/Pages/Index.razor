@@ -1,0 +1,105 @@
+﻿@page "/"
+@using SoundavoRemote.Models;
+@implements IDisposable
+
+@inject IAmplifierControlService Amp
+@inject AppContextService Context
+@inject NavigationManager Nav
+
+<div id="Home" class="wrapper">
+    <div class="master">
+        <div class="master-header">
+            <div class="zonesLabel">
+                Groups
+            </div>
+            <ConnectionStatus State="@ConnectionState" />
+        </div>
+
+        <GroupedControl />
+    </div>
+
+    <div class="content">
+        <div class="zonesLabel">
+            Zones
+        </div>
+
+        <div class="zones">
+            <ZoneControl ZoneNumber="1" />
+            <ZoneControl ZoneNumber="2" />
+            <ZoneControl ZoneNumber="3" />
+            <ZoneControl ZoneNumber="4" />
+            <ZoneControl ZoneNumber="5" />
+            <ZoneControl ZoneNumber="6" />
+        </div>
+
+        <div class="zonesLabel">
+            Presets
+        </div>
+
+        <div class="presets">
+            <div class="create-preset-button">
+                Create new preset
+            </div>
+        </div>
+    </div>
+</div>
+
+@code{
+    private ConnectionState ConnectionState { get; set; } = ConnectionState.Connecting;
+    private Timer? _connectionTimeoutTimer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Context.WaitForInitialization();
+        
+        if(Context.Current.AmpIP == null)
+        {
+            Nav.NavigateTo("/changeampconnection");
+            return;
+        }
+
+        // Start with connecting state
+        ConnectionState = ConnectionState.Connecting;
+        StateHasChanged();
+
+        // Set up timeout timer (10 seconds)
+        _connectionTimeoutTimer = new Timer(OnConnectionTimeout, null, TimeSpan.FromSeconds(10), Timeout.InfiniteTimeSpan);
+
+        try
+        {
+            Amp.SetAddress(Context.Current.AmpIP, 8080);
+            await Amp.OpenConnection();
+            
+            // Connection successful - cancel timeout and set connected
+            _connectionTimeoutTimer?.Dispose();
+            ConnectionState = ConnectionState.Connected;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Connection failed: {ex.Message}");
+            _connectionTimeoutTimer?.Dispose();
+            ConnectionState = ConnectionState.Disconnected;
+            StateHasChanged();
+        }
+        
+        base.OnInitialized();
+    }
+
+    private void OnConnectionTimeout(object? state)
+    {
+        InvokeAsync(() =>
+        {
+            if (ConnectionState == ConnectionState.Connecting)
+            {
+                ConnectionState = ConnectionState.Disconnected;
+                StateHasChanged();
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        _connectionTimeoutTimer?.Dispose();
+    }
+}

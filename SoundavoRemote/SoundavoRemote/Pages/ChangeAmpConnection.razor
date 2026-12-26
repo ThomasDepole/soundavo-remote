@@ -1,0 +1,332 @@
+﻿@page "/changeampconnection"
+@using System.Diagnostics;
+@implements IDisposable
+
+@inject INetworkDiscoveryService Discovery
+@inject AppContextService Context
+@inject NavigationManager Nav
+
+<div class="connection-setup">
+    <div class="header">
+        <h3>Amplifier Connection Setup</h3>
+        <p>Select your amplifier from the discovered devices or enter connection details manually.</p>
+    </div>
+
+    <div class="discovery-section">
+        <div class="section-header">
+            <h4>Discovered Amplifiers</h4>
+            <MudButton StartIcon="@Icons.Material.Filled.Refresh" 
+                      Color="Color.Primary" 
+                      Size="Size.Small"
+                      OnClick="RefreshDiscovery"
+                      Disabled="@IsScanning">
+                @if (IsScanning)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <span style="margin-left: 8px;">Scanning...</span>
+                }
+                else
+                {
+                    <span>Refresh</span>
+                }
+            </MudButton>
+        </div>
+
+        @if (DiscoveredAmplifiers.Any())
+        {
+            <div class="amplifier-list">
+                @foreach (var amplifier in DiscoveredAmplifiers.Where(a => a.IsOnline))
+                {
+                    <div class="amplifier-card @(SelectedAmplifier?.IpAddress == amplifier.IpAddress ? "selected" : "")"
+                         @onclick="() => SelectAmplifier(amplifier)">
+                        <div class="amplifier-info">
+                            <div class="amplifier-name">@amplifier.DisplayName</div>
+                            <div class="amplifier-details">
+                                <span class="model">@amplifier.ModelDescription</span>
+                                <span class="ip">@amplifier.IpAddress</span>
+                                <span class="status online">@amplifier.StatusDescription</span>
+                            </div>
+                            <div class="amplifier-stats">
+                                <span class="response-time">Response: @((int)amplifier.ResponseTime.TotalMilliseconds)ms</span>
+                                <span class="last-seen">Last seen: @amplifier.LastSeen.ToString("HH:mm:ss")</span>
+                            </div>
+                        </div>
+                        @if (SelectedAmplifier?.IpAddress == amplifier.IpAddress)
+                        {
+                            <div class="selected-indicator">
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" />
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else if (IsScanning)
+        {
+            <div class="scanning-message">
+                <MudProgressCircular Indeterminate="true" />
+                <span>Scanning network for amplifiers...</span>
+            </div>
+        }
+        else
+        {
+            <div class="no-devices-message">
+                <MudIcon Icon="@Icons.Material.Filled.DeviceUnknown" Size="Size.Large" />
+                <span>No amplifiers found on the network</span>
+                <MudButton Color="Color.Primary" Size="Size.Small" OnClick="RefreshDiscovery">
+                    Scan Network
+                </MudButton>
+            </div>
+        }
+    </div>
+
+    <div class="manual-section">
+        <div class="section-header">
+            <h4>Manual Connection</h4>
+            <p>Enter amplifier details manually if not discovered automatically.</p>
+        </div>
+        
+        <div class="manual-form">
+            <MudTextField @bind-Value="ManualIpAddress" 
+                         Label="IP Address" 
+                         Placeholder="192.168.1.100"
+                         HelperText="Enter the IP address of your amplifier"
+                         Variant="Variant.Outlined" />
+            
+            <MudNumericField @bind-Value="ManualPort" 
+                           Label="Port" 
+                           HelperText="Usually 8080"
+                           Min="1" Max="65535"
+                           Variant="Variant.Outlined" />
+            
+            <MudButton StartIcon="@Icons.Material.Filled.Wifi" 
+                      Color="Color.Secondary" 
+                      OnClick="TestManualConnection"
+                      Disabled="@(string.IsNullOrWhiteSpace(ManualIpAddress) || IsTestingManual)">
+                @if (IsTestingManual)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <span style="margin-left: 8px;">Testing...</span>
+                }
+                else
+                {
+                    <span>Test Connection</span>
+                }
+            </MudButton>
+        </div>
+
+        @if (!string.IsNullOrEmpty(TestResult))
+        {
+            <MudAlert Severity="@TestResultSeverity" Class="test-result">
+                @TestResult
+            </MudAlert>
+        }
+    </div>
+
+    <div class="action-buttons">
+        <MudButton Color="Color.Default" OnClick="GoBack">
+            Cancel
+        </MudButton>
+        
+        <MudButton Color="Color.Primary" 
+                  StartIcon="@Icons.Material.Filled.Save"
+                  OnClick="SaveConnection"
+                  Disabled="@(!CanSave)">
+            Connect & Save
+        </MudButton>
+    </div>
+</div>
+
+@code {
+    private List<DiscoveredAmplifier> DiscoveredAmplifiers { get; set; } = new List<DiscoveredAmplifier>();
+    private DiscoveredAmplifier? SelectedAmplifier { get; set; }
+    private bool IsScanning { get; set; } = false;
+    private bool IsTestingManual { get; set; } = false;
+    private string ManualIpAddress { get; set; } = string.Empty;
+    private int ManualPort { get; set; } = 8080;
+    private string TestResult { get; set; } = string.Empty;
+    private Severity TestResultSeverity { get; set; } = Severity.Info;
+
+    private bool CanSave => SelectedAmplifier != null || 
+                          (!string.IsNullOrWhiteSpace(ManualIpAddress) && ManualPort > 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Subscribe to discovery events
+        Discovery.AmplifiersDiscovered += OnAmplifiersDiscovered;
+        
+        // Get any previously discovered amplifiers
+        DiscoveredAmplifiers = Discovery.KnownAmplifiers;
+        
+        // Start auto discovery
+        await Discovery.StartAutoDiscovery();
+        
+        // Initial scan
+        await RefreshDiscovery();
+        
+        await base.OnInitializedAsync();
+    }
+
+    private async Task RefreshDiscovery()
+    {
+        IsScanning = true;
+        TestResult = string.Empty;
+        StateHasChanged();
+
+        try
+        {
+            var cancellationTokenSource = new CancellationTokenSource();
+            cancellationTokenSource.CancelAfter(TimeSpan.FromMinutes(2)); // 2 minute timeout
+            
+            var discovered = await Discovery.DiscoverAmplifiersAsync(cancellationTokenSource.Token);
+            DiscoveredAmplifiers = Discovery.KnownAmplifiers;
+            
+            if (!discovered.Any())
+            {
+                TestResult = "No amplifiers found on the network. Try manual connection below.";
+                TestResultSeverity = Severity.Warning;
+            }
+            else
+            {
+                TestResult = $"Found {discovered.Count} amplifier(s) on the network.";
+                TestResultSeverity = Severity.Success;
+            }
+        }
+        catch (Exception ex)
+        {
+            TestResult = $"Discovery failed: {ex.Message}";
+            TestResultSeverity = Severity.Error;
+            Debug.WriteLine($"Discovery error: {ex}");
+        }
+        finally
+        {
+            IsScanning = false;
+            StateHasChanged();
+        }
+    }
+
+    private void SelectAmplifier(DiscoveredAmplifier amplifier)
+    {
+        SelectedAmplifier = amplifier;
+        TestResult = $"Selected: {amplifier.DisplayName} ({amplifier.IpAddress})";
+        TestResultSeverity = Severity.Success;
+        StateHasChanged();
+    }
+
+    private async Task TestManualConnection()
+    {
+        if (string.IsNullOrWhiteSpace(ManualIpAddress))
+            return;
+
+        IsTestingManual = true;
+        TestResult = string.Empty;
+        StateHasChanged();
+
+        try
+        {
+            var amplifier = await Discovery.TestConnectionAsync(ManualIpAddress.Trim(), ManualPort);
+            
+            if (amplifier != null)
+            {
+                TestResult = $"Connection successful! Found {amplifier.ModelDescription} with {amplifier.ZoneCount} zones.";
+                TestResultSeverity = Severity.Success;
+                
+                // Add to discovered list if not already there
+                if (!DiscoveredAmplifiers.Any(a => a.IpAddress == amplifier.IpAddress))
+                {
+                    DiscoveredAmplifiers.Add(amplifier);
+                }
+                
+                SelectedAmplifier = amplifier;
+            }
+            else
+            {
+                TestResult = $"Connection failed. Please check the IP address ({ManualIpAddress}) and ensure the amplifier is powered on and connected to the network.";
+                TestResultSeverity = Severity.Error;
+            }
+        }
+        catch (Exception ex)
+        {
+            TestResult = $"Connection error: {ex.Message}";
+            TestResultSeverity = Severity.Error;
+            Debug.WriteLine($"Manual connection test error: {ex}");
+        }
+        finally
+        {
+            IsTestingManual = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SaveConnection()
+    {
+        try
+        {
+            string ipAddress;
+            int port;
+            
+            if (SelectedAmplifier != null)
+            {
+                ipAddress = SelectedAmplifier.IpAddress;
+                port = SelectedAmplifier.Port;
+            }
+            else if (!string.IsNullOrWhiteSpace(ManualIpAddress))
+            {
+                ipAddress = ManualIpAddress.Trim();
+                port = ManualPort;
+                
+                // Test the connection one more time before saving
+                var testResult = await Discovery.TestConnectionAsync(ipAddress, port);
+                if (testResult == null)
+                {
+                    TestResult = "Cannot save connection - final connection test failed.";
+                    TestResultSeverity = Severity.Error;
+                    return;
+                }
+            }
+            else
+            {
+                TestResult = "Please select an amplifier or enter connection details.";
+                TestResultSeverity = Severity.Error;
+                return;
+            }
+
+            // Save to app context
+            Context.SetAmpIp(ipAddress);
+            
+            TestResult = "Connection saved successfully!";
+            TestResultSeverity = Severity.Success;
+            StateHasChanged();
+            
+            // Navigate back after a short delay
+            await Task.Delay(1000);
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            TestResult = $"Failed to save connection: {ex.Message}";
+            TestResultSeverity = Severity.Error;
+            Debug.WriteLine($"Save connection error: {ex}");
+        }
+    }
+
+    private async Task GoBack()
+    {
+        Nav.NavigateTo("/");
+    }
+
+    private void OnAmplifiersDiscovered(object? sender, List<DiscoveredAmplifier> amplifiers)
+    {
+        InvokeAsync(() =>
+        {
+            DiscoveredAmplifiers = amplifiers;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Discovery.AmplifiersDiscovered -= OnAmplifiersDiscovered;
+        _ = Discovery.StopAutoDiscovery();
+    }
+}

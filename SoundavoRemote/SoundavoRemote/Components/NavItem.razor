@@ -1,0 +1,46 @@
+﻿@using System.Diagnostics;
+@inject NavigationManager Nav
+
+<div class="nav-item @((IsActive) ? "active" : "")" @onclick="GotoPath">
+    <i class="material-icons @(Icon)-icon">
+        @Icon
+    </i>
+    <span class="nav-text">@Label</span>
+</div>
+
+
+@code {
+    [Parameter]
+    public string Path { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Icon { get; set; } = "home";
+
+    private bool IsActive { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += (sender, args) =>
+        {
+            CheckPath(args.Location.Replace(Nav.BaseUri, "/"));
+        };
+
+        IsActive = Nav.Uri.Replace(Nav.BaseUri, "/") == Path;
+
+        base.OnInitialized();
+    }
+
+    private void CheckPath(string path)
+    {
+        IsActive = (path == Path);
+        StateHasChanged();
+    }
+
+    private void GotoPath()
+    {
+        Nav.NavigateTo(Path);
+    }
+}

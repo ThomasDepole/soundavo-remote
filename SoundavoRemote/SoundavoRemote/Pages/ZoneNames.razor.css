@@ -1,0 +1,137 @@
+.settings-page {
+    height: 100%;
+    width: 100%;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.settings-page::-webkit-scrollbar {
+    display: none;
+}
+
+.settings-header {
+    margin-bottom: 30px;
+}
+
+.header-nav {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.header-nav h3 {
+    margin: 0;
+    color: white;
+}
+
+.header-nav p {
+    color: rgba(255, 255, 255, 0.7);
+    margin: 5px 0 0 0;
+    font-size: 0.875rem;
+}
+
+.zone-names-content {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.zone-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.zone-item {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+}
+
+.zone-info {
+    flex: 0 0 140px;
+}
+
+.zone-label {
+    color: white;
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 4px;
+}
+
+.zone-description {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.8rem;
+}
+
+.zone-input {
+    flex: 1;
+}
+
+.zone-name-input {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* More aggressive MudBlazor text field overrides */
+.zone-name-input input,
+.zone-name-input .mud-input,
+.zone-name-input .mud-input-slot,
+.zone-name-input .mud-input-text,
+.zone-name-input .mud-input-root input {
+    color: white !important;
+    background-color: transparent !important;
+}
+
+.zone-name-input .mud-input-label,
+.zone-name-input .mud-input-label-text {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.zone-name-input input::placeholder {
+    color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.action-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .settings-page {
+        padding: 15px;
+    }
+    
+    .zone-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+        padding: 16px;
+    }
+    
+    .zone-info {
+        flex: none;
+    }
+    
+    .zone-input {
+        width: 100%;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .action-buttons > * {
+        width: 100%;
+    }
+}

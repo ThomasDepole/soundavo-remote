@@ -1,0 +1,57 @@
+@using SoundavoRemote.Services;
+@using SoundavoRemote.Models;
+
+<div class="connection-status-compact @GetStateClass()">
+    <MudIcon Icon="@GetStateIcon()" 
+            Color="@GetStateColor()" 
+            Size="Size.Small" />
+    <span class="status-text">@GetStateText()</span>
+</div>
+
+@code {
+    [Parameter] public ConnectionState State { get; set; } = ConnectionState.Connecting;
+
+    private string GetStateClass()
+    {
+        return State switch
+        {
+            ConnectionState.Connected => "connected",
+            ConnectionState.Connecting => "connecting",
+            ConnectionState.Disconnected => "disconnected",
+            _ => "disconnected"
+        };
+    }
+
+    private string GetStateIcon()
+    {
+        return State switch
+        {
+            ConnectionState.Connected => Icons.Material.Filled.Wifi,
+            ConnectionState.Connecting => Icons.Material.Filled.Wifi,
+            ConnectionState.Disconnected => Icons.Material.Filled.WifiOff,
+            _ => Icons.Material.Filled.WifiOff
+        };
+    }
+
+    private Color GetStateColor()
+    {
+        return State switch
+        {
+            ConnectionState.Connected => Color.Success,
+            ConnectionState.Connecting => Color.Warning,
+            ConnectionState.Disconnected => Color.Error,
+            _ => Color.Error
+        };
+    }
+
+    private string GetStateText()
+    {
+        return State switch
+        {
+            ConnectionState.Connected => "Connected",
+            ConnectionState.Connecting => "Connecting...",
+            ConnectionState.Disconnected => "Disconnected",
+            _ => "Disconnected"
+        };
+    }
+}

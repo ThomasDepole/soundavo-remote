@@ -1,0 +1,103 @@
+@page "/settings/sourcenames"
+@inject SourceNamesService SourceNameService
+@inject NavigationManager Nav
+
+<div class="settings-page">
+    <div class="settings-header">
+        <div class="header-nav">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" 
+                          Color="Color.Default" 
+                          Size="Size.Medium"
+                          OnClick="GoBack" />
+            <div>
+                <h3>Source Names</h3>
+                <p>Customize the names for each audio input source</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="source-names-content">
+        <div class="source-list">
+            @for (int i = 1; i <= 6; i++)
+            {
+                var sourceNumber = i; // Capture for lambda
+                <div class="source-item">
+                    <div class="source-info">
+                        <div class="source-label">Source @sourceNumber</div>
+                        <div class="source-description">Audio input source @sourceNumber</div>
+                    </div>
+                    <div class="source-input">
+                        <MudTextField @bind-Value="SourceNameService.SourceNames[sourceNumber - 1]"
+                                     Label="Source Name"
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     OnBlur="() => SaveSourceName(sourceNumber)"
+                                     Class="source-name-input"
+                                     Style="color: white; --mud-palette-text-primary: white;" />
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="source-examples">
+            <div class="examples-header">
+                <MudIcon Icon="@Icons.Material.Filled.Lightbulb" Size="Size.Small" />
+                <span>Common Examples</span>
+            </div>
+            <div class="examples-list">
+                <span class="example">TV / Cable</span>
+                <span class="example">Bluetooth</span>
+                <span class="example">Alexa / Echo</span>
+                <span class="example">Spotify Connect</span>
+                <span class="example">CD Player</span>
+                <span class="example">Radio / Tuner</span>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <MudButton Color="Color.Secondary" 
+                      StartIcon="@Icons.Material.Filled.RestoreFromTrash"
+                      OnClick="ResetToDefaults">
+                Reset to Defaults
+            </MudButton>
+            
+            <MudButton Color="Color.Primary" 
+                      StartIcon="@Icons.Material.Filled.Save"
+                      OnClick="SaveAllNames">
+                Save All Changes
+            </MudButton>
+        </div>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        // Ensure source names are loaded
+        await Task.Delay(100); // Small delay to ensure storage loading is complete
+        StateHasChanged();
+    }
+
+    private async Task SaveSourceName(int sourceNumber)
+    {
+        await SourceNameService.UpdateSourceName(sourceNumber, SourceNameService.SourceNames[sourceNumber - 1]);
+    }
+
+    private async Task SaveAllNames()
+    {
+        await SourceNameService.SaveSourceNames();
+        // Could add a toast notification here
+    }
+
+    private async Task ResetToDefaults()
+    {
+        SourceNameService.ResetToDefaults();
+        await SourceNameService.SaveSourceNames();
+        StateHasChanged();
+    }
+
+    private void GoBack()
+    {
+        Nav.NavigateTo("/settings");
+    }
+}

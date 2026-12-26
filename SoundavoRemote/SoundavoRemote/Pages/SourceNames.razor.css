@@ -1,0 +1,175 @@
+.settings-page {
+    height: 100%;
+    width: 100%;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.settings-page::-webkit-scrollbar {
+    display: none;
+}
+
+.settings-header {
+    margin-bottom: 30px;
+}
+
+.header-nav {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.header-nav h3 {
+    margin: 0;
+    color: white;
+}
+
+.header-nav p {
+    color: rgba(255, 255, 255, 0.7);
+    margin: 5px 0 0 0;
+    font-size: 0.875rem;
+}
+
+.source-names-content {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.source-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.source-item {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+}
+
+.source-info {
+    flex: 0 0 140px;
+}
+
+.source-label {
+    color: white;
+    font-weight: 600;
+    font-size: 1rem;
+    margin-bottom: 4px;
+}
+
+.source-description {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.8rem;
+}
+
+.source-input {
+    flex: 1;
+}
+
+.source-name-input {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* More aggressive MudBlazor text field overrides */
+.source-name-input input,
+.source-name-input .mud-input,
+.source-name-input .mud-input-slot,
+.source-name-input .mud-input-text,
+.source-name-input .mud-input-root input {
+    color: white !important;
+    background-color: transparent !important;
+}
+
+.source-name-input .mud-input-label,
+.source-name-input .mud-input-label-text {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.source-name-input input::placeholder {
+    color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.source-examples {
+    margin-bottom: 30px;
+    padding: 20px;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+}
+
+.examples-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 15px;
+    color: rgba(255, 255, 255, 0.8);
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+.examples-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.example {
+    padding: 6px 12px;
+    background-color: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 20px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.action-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .settings-page {
+        padding: 15px;
+    }
+    
+    .source-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+        padding: 16px;
+    }
+    
+    .source-info {
+        flex: none;
+    }
+    
+    .source-input {
+        width: 100%;
+    }
+    
+    .examples-list {
+        justify-content: center;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .action-buttons > * {
+        width: 100%;
+    }
+}

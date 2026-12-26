@@ -1,0 +1,29 @@
+﻿@inject AppContextService Context
+
+@if(HideNav == false)
+{
+    <div class="bottom-nav">
+        <NavItem Label="Home" Path="/" Icon="toggle_on" />
+        <NavItem Label="Presets" Path="/presets" Icon="hotel_class" />
+        <NavItem Label="Gain" Path="/gainsettings" Icon="tune" />
+        <NavItem Label="Settings" Path="/settings" Icon="settings" />
+    </div>
+}
+
+@code{
+    public bool HideNav { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Context.WaitForInitialization();
+        Context.ContextUpdated += (s, e) => { CheckAmpStatus(); };
+        CheckAmpStatus();
+        //await base.OnInitializedAsync();
+    }
+
+    private void CheckAmpStatus()
+    {
+        HideNav = Context.Current.AmpIP == null;
+        StateHasChanged();
+    }
+}

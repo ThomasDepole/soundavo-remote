@@ -1,0 +1,88 @@
+@page "/settings/zonenames"
+@inject ZoneNameService ZoneNameService
+@inject NavigationManager Nav
+
+<div class="settings-page">
+    <div class="settings-header">
+        <div class="header-nav">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" 
+                          Color="Color.Default" 
+                          Size="Size.Medium"
+                          OnClick="GoBack" />
+            <div>
+                <h3>Zone Names</h3>
+                <p>Customize the names for each audio zone</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="zone-names-content">
+        <div class="zone-list">
+            @for (int i = 1; i <= 6; i++)
+            {
+                var zoneNumber = i; // Capture for lambda
+                <div class="zone-item">
+                    <div class="zone-info">
+                        <div class="zone-label">Zone @zoneNumber</div>
+                        <div class="zone-description">Audio output zone @zoneNumber</div>
+                    </div>
+                    <div class="zone-input">
+                        <MudTextField @bind-Value="ZoneNameService.ZoneNames[zoneNumber]"
+                                     Label="Zone Name"
+                                     Variant="Variant.Outlined"
+                                     Immediate="true"
+                                     OnBlur="() => SaveZoneName(zoneNumber)"
+                                     Class="zone-name-input"
+                                     Style="color: white; --mud-palette-text-primary: white;" />
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="action-buttons">
+            <MudButton Color="Color.Secondary" 
+                      StartIcon="@Icons.Material.Filled.RestoreFromTrash"
+                      OnClick="ResetToDefaults">
+                Reset to Defaults
+            </MudButton>
+            
+            <MudButton Color="Color.Primary" 
+                      StartIcon="@Icons.Material.Filled.Save"
+                      OnClick="SaveAllNames">
+                Save All Changes
+            </MudButton>
+        </div>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        // Ensure zone names are loaded
+        await Task.Delay(100); // Small delay to ensure storage loading is complete
+        StateHasChanged();
+    }
+
+    private async Task SaveZoneName(int zoneNumber)
+    {
+        await ZoneNameService.UpdateZoneName(zoneNumber, ZoneNameService.ZoneNames[zoneNumber]);
+    }
+
+    private async Task SaveAllNames()
+    {
+        await ZoneNameService.SaveZoneNames();
+        // Could add a toast notification here
+    }
+
+    private async Task ResetToDefaults()
+    {
+        ZoneNameService.ResetToDefaults();
+        await ZoneNameService.SaveZoneNames();
+        StateHasChanged();
+    }
+
+    private void GoBack()
+    {
+        Nav.NavigateTo("/settings");
+    }
+}

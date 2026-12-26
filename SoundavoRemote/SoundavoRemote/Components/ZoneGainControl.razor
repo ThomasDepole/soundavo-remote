@@ -1,0 +1,69 @@
+﻿@inject SourceNamesService SourceNames
+@inject ZoneNameService ZoneNameService
+@inject IAmplifierControlService Amp
+@inject StorageService Storage
+
+<div class="zone-gain-control">
+    <div class="background"></div>
+    <div class="info">
+        <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
+    </div>
+    <div class="power-switch">
+        <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
+    </div>
+    <div class="inner">
+        <div class="btn">-</div>
+        <div class="gain"> @Gain </div>
+        <div class="btn">+</div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int ZoneNumber { get; set; }
+
+    private ZoneStatus Status { get; set; } = new ZoneStatus();
+    public int Gain { get; set; } = 0;
+    public bool Power { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var allStatus = await Storage.GetStatus();
+        var zone = allStatus?.FirstOrDefault(z => z.ZoneNumber == ZoneNumber);
+
+        if (zone != null)
+        {
+            Status = zone;
+            RefreshState();
+        }
+
+        await base.OnInitializedAsync();
+    }
+
+    private void RefreshState()
+    {
+        Gain = Status.Volume;
+        Power = Status.PowerOn;
+    }
+
+    private void TogglePower(bool value)
+    {
+        if (Power == value) return;
+
+        Power = value;
+
+        System.Diagnostics.Debug.WriteLine($"TogglePower: Zone {ZoneNumber} ");
+
+        if (Power)
+        {
+            var requests = new List<AmpCommand>();
+            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.PowerOn });
+            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.Volumn, Value = Status.VolumnPercent });
+            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.Source, Value = Status.SelectedSource });
+
+            Amp.Request(requests);
+        }
+        else
+            Amp.Request(ZoneNumber, AmpCommandAction.PowerOff);
+    }
+}

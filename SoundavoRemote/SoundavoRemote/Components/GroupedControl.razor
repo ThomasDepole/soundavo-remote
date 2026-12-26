@@ -1,0 +1,268 @@
+﻿@using System.Diagnostics;
+@implements IDisposable
+@inject SourceNamesService SourceNames
+@inject ZoneNameService ZoneNameService
+@inject IAmplifierControlService Amp
+@inject StorageService Storage
+
+<div class="zone-control @(Expanded ? "expanded" : "") @(Power ? "powered" : "")">
+    <div class="background"></div>
+    <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
+    <div class="info" @onclick="ToggleExpandedView">
+        <div class="zone-name">@GroupName</div>
+        <div class="zone-source">@SelectedSourceName</div>
+    </div>
+    <div class="power-switch">
+        <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
+    </div>
+    <div class="slider @(TouchActive ? "active" : "")">
+        <MudSlider Size="Size.Large"
+                   Color="Color.Warning"
+                   Min="1" Max="100"
+                   T="int"
+                   Value="Volumn"
+                   ValueChanged="ChangeVolumn"
+                   @ontouchstart="Touchstart"
+                   @ontouchend="Touchend" />
+    </div>
+</div>
+<div class="zone-expanded @(Expanded ? "expanded" : "")">
+    <div class="label source">
+        <span class="selected-source">
+            @if (SelectedSource != null && SelectedSource >= 1 && SelectedSource <= 6)
+            {
+                @(SourceNames.SourceNames[SelectedSource.Value - 1])
+            }else{
+                <span>Loading</span>
+            }
+        </span>
+    </div>
+    <MudSlider 
+        Size="Size.Medium" 
+        Color="Color.Success" 
+        Min="1" 
+        Max="6" 
+        Value="SelectedSource"
+        T="int?"
+        ValueChanged="ChangeSource"
+        Step="1" 
+        TickMarks="true" />
+    <div class="label">Source</div>
+</div>
+
+@code {
+    [Parameter]
+    public int[] AssignedZones { get; set; } = { 1, 2, 3, 5, 6 }; //todo add 4 back in the zones
+    [Parameter]
+    public string GroupName { get; set; } = "Master";
+
+    //state properties
+    public bool Power { get; set; } = false;
+    public int Volumn { get; set; } = 20;
+    public int? SelectedSource { get; set; }
+
+    public bool TouchActive { get; set; } = false;
+    public bool Expanded { get; set; } = false;
+    public string SelectedSourceName { get; set; } = "loading";
+
+    private List<ZoneStatus> ZoneStatuses { get; set; } = new List<ZoneStatus>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        //stub out zone status for the assignged zones. Needed for ZoneUpdated to work correctly
+        var zones = await Storage.GetStatus();
+        ZoneStatuses = (zones != null && zones.Any()) ?
+                        zones.Where(z => AssignedZones.Contains(z.ZoneNumber)).ToList() :
+                        AssignedZones.Select(z => new ZoneStatus { ZoneNumber = z }).ToList();
+
+        //refresh the UI
+        RefreshState();
+
+        //bind to zone updated event
+        Amp.ZoneUpdated += ZoneUpdated;
+
+        await base.OnInitializedAsync();
+    }
+
+    public void Dispose()
+    {
+        Amp.ZoneUpdated -= ZoneUpdated;
+    }
+
+    private void ZoneUpdated(object sender, ZoneStatus status)
+    {
+        //ignore zones not assigned by this group
+        if (AssignedZones.Contains(status.ZoneNumber) == false)
+            return;
+
+        //update zone object
+        var indexOfZone = ZoneStatuses.IndexOf(ZoneStatuses.Single(z => z.ZoneNumber == status.ZoneNumber));
+        ZoneStatuses[indexOfZone] = status;
+
+        //refresh the UI
+        RefreshState();
+    }
+
+    private void RefreshState()
+    {
+        //check source label
+        var sources = ZoneStatuses
+                        .Where(s => s.PowerOn)
+                        .Select(s => s.SelectedSource)
+                        .Distinct();
+        if (sources.Count() == 1)
+        {
+            SelectedSource = sources.First();
+            SelectedSourceName = SourceNames.SourceNames[sources.First() - 1];
+        }
+        else
+        {
+            SelectedSource = null;
+            SelectedSourceName = "Mixed";
+        }
+
+        //check power settings
+        Power = ZoneStatuses.Any(s => s.PowerOn);
+
+        //set highest volumn
+        var highestVolumn = (ZoneStatuses.Any(z => z.PowerOn)) 
+                       ? ZoneStatuses.Where(z => z.PowerOn).Max(z => z.VolumnPercent) 
+                       : 10;
+
+        if (Volumn != highestVolumn)
+            Volumn = highestVolumn;
+
+        StateHasChanged();
+    }
+
+    private void TogglePower(bool value)
+    {
+        if (Power == value) return;
+        Power = value;
+
+        var statuses =  Amp.GetStatus();
+        var requests = new List<AmpCommand>();
+
+        foreach(var status in statuses)
+        {
+            if (AssignedZones.Contains(status.ZoneNumber) == false) continue;
+
+            //create the request
+            requests.Add(new AmpCommand()
+            {
+                ZoneNumber = status.ZoneNumber,
+                Action = Power ? AmpCommandAction.PowerOn : AmpCommandAction.PowerOff
+            });
+            status.PowerOn = Power;
+
+        }
+
+        foreach (var status in statuses)
+            Amp.RaiseZoneUpdated(this, status);
+
+        //send all requests to the amp service at once
+        Amp.Request(requests);
+    }
+
+    private void ChangeVolumn(int newVolumn)
+    {
+        if (Volumn == newVolumn) return;
+        var diff = newVolumn - Volumn;
+
+        if (diff > 6)
+            Volumn += 6;
+        else if (diff < -6)
+            Volumn += -6;
+        else
+            Volumn += diff;
+
+        var requests = new List<AmpCommand>();
+        foreach (var status in ZoneStatuses)
+        {
+            try
+            {
+                if (AssignedZones.Contains(status.ZoneNumber) == false) continue;
+                //we don't send the command for zones that are off
+                if (status.PowerOn == false)
+                    continue;
+
+                //create the request
+                requests.Add(new AmpCommand
+                    {
+                        ZoneNumber = status.ZoneNumber,
+                        Action = AmpCommandAction.Volumn,
+                        Value = Volumn
+                    });
+            }
+            catch (Exception e)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to change volumn from master: {e.Message}");
+            }
+        }
+
+        Debug.WriteLine($"Master: ChangeVolumn = {Volumn}");
+        Amp.Request(requests);
+    }
+
+    private void ChangeSource(int? newSource)
+    {
+        if (SelectedSource == newSource) return;
+        if (newSource == null) return;
+
+        SelectedSource = newSource;
+        SelectedSourceName = SourceNames.SourceNames[newSource.Value - 1];
+
+        var statuses = Amp.GetStatus();
+        var requests = new List<AmpCommand>();
+
+        foreach (var status in statuses)
+        {
+            try
+            {
+                if (AssignedZones.Contains(status.ZoneNumber) == false) continue;
+
+                //let other UI components know the status has changed
+                status.SelectedSource = newSource.Value;
+                Amp.RaiseZoneUpdated(this, status);
+
+                //we don't send the command for zones that are off
+                if (status.PowerOn == false)
+                    continue;
+
+                //create the request
+                requests.Add(new AmpCommand
+                    {
+                        ZoneNumber = status.ZoneNumber,
+                        Action = AmpCommandAction.Source,
+                        Value = newSource.Value
+                    });
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"Failed to change volumn from master: {e.Message}");
+            }
+        }
+
+        Debug.WriteLine($"Master: ChangeSource = {SelectedSourceName}");
+        Amp.Request(requests);
+    }
+
+    #region Volumn Animation
+
+    private void ToggleExpandedView()
+    {
+        Expanded = !Expanded;
+    }
+
+    private void Touchstart(TouchEventArgs e)
+    {
+        TouchActive = true;
+    }
+
+    private void Touchend(TouchEventArgs e)
+    {
+        TouchActive = false;
+    }
+
+    #endregion
+}

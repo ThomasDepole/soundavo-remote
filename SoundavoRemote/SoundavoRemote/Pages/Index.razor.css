@@ -1,0 +1,41 @@
+﻿#Home {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#Home .master {
+  min-height: 135px;
+}
+
+#Home .master-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+#Home .content {
+  overflow-y: scroll;
+  overflow-x: hidden;
+  padding: 4px 0 10px 0;
+}
+#Home .content::-webkit-scrollbar {
+  display: none;
+}
+#Home .zonesLabel {
+  color: white;
+  font-size: 17px;
+  margin-left: 4px;
+  margin-bottom: 6px;
+  margin-top: 10px;
+}
+#Home .create-preset-button {
+  border: 1px dashed white;
+  color: white;
+  text-align: center;
+  padding-top: 32px;
+  font-size: 16px;
+  height: 85px;
+  border-radius: 8px;
+  margin-top: 5px;
+}

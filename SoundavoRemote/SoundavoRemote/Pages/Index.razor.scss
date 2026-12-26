@@ -1,0 +1,39 @@
+﻿#Home {
+    height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+
+    .master {
+        min-height: 135px;
+    }
+
+    .content {
+        overflow-y: scroll;
+        overflow-x: hidden;
+        padding: 4px 0 10px 0;
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .zonesLabel {
+        color: white;
+        font-size: 17px;
+        margin-left: 4px;
+        margin-bottom: 6px;
+        margin-top: 10px;
+    }
+
+    .create-preset-button {
+        border: 1px dashed white;
+        color: white;
+        text-align: center;
+        padding-top: 32px;
+        font-size: 16px;
+        height: 85px;
+        border-radius: 8px;
+        margin-top: 5px
+    }
+}

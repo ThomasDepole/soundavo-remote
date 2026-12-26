@@ -1,0 +1,215 @@
+﻿@using System.Diagnostics;
+@implements IDisposable
+
+@inject SourceNamesService SourceNames
+@inject ZoneNameService ZoneNameService
+@inject IAmplifierControlService Amp
+@inject StorageService Storage
+
+<div class="zone-control @(Expanded ? "expanded" : "") @(Power ? "powered" : "")">
+    <div class="background"></div>
+    <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
+    <div class="info" @onclick="ToggleExpandedView">
+        <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
+        <div class="zone-source">@SelectedSourceName</div>
+    </div>
+    <div class="power-switch">
+        <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
+    </div>
+    <div class="slider @(TouchActive ? "active" : "")">
+        <MudSlider 
+            Size="Size.Large" 
+            Color="Color.Warning"  
+            Min="1" Max="100" 
+            T="int" 
+            Value="Volumn" 
+            ValueChanged="ChangeVolumn"
+            @ontouchstart="Touchstart" 
+            @ontouchend="Touchend"  />
+    </div>
+</div>
+<div class="zone-expanded @(Expanded ? "expanded" : "")">
+    <div class="label source">
+        <span class="selected-source">
+            @if (SelectedSource >= 1 && SelectedSource <= 6)
+            {
+                @(SourceNames.SourceNames[SelectedSource - 1])
+            }
+        </span>
+    </div>
+    <MudSlider 
+        Size="Size.Medium" 
+        Color="Color.Success" 
+        Min="1" 
+        Max="6" 
+        Step="1" 
+        Value="SelectedSource"
+        T="int"
+        ValueChanged="ChangeSource"
+        TickMarks="true" />
+    <div class="label">Source</div>
+
+    <MudSlider Size="Size.Medium" Color="Color.Warning" Min="-7" Max="7" Value="0" Step="1" TickMarks="false" />
+    <div class="label">Balance</div>
+
+    <MudSlider Size="Size.Medium" Color="Color.Warning" Min="-7" Max="7" Value="5" Step="1" TickMarks="false" />
+    <div class="label">Treble</div>
+
+    <MudSlider Size="Size.Medium" Color="Color.Warning" Min="-7" Max="7" Value="1" Step="1" TickMarks="false" />
+    <div class="label">Bass</div>
+</div>
+
+@code {
+    [Parameter]
+    public int ZoneNumber { get; set; }
+
+    //state properties
+    public bool Power { get; set; }
+    public int Volumn { get; set; } = 0;
+    public bool TouchActive { get; set; } = false;
+    public int SelectedSource { get; set; } = 1;
+    private ZoneStatus Status { get; set; } = new ZoneStatus();
+    private readonly object _lock = new object();
+
+    //ui properties
+    public bool Expanded { get; set; } = false;
+    private bool IgnoreChanges = false;
+    public string SelectedSourceName => SourceNames.SourceNames[SelectedSource - 1];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var allStatus = await Storage.GetStatus();
+        var zone = allStatus?.FirstOrDefault(z => z.ZoneNumber == ZoneNumber);
+
+        Debug.WriteLine($"ZoneControl.OnInit: {zone}");
+
+        if(zone != null)
+        {
+            Status = zone;
+            RefreshState();
+        }
+
+        Amp.ZoneUpdated += ZoneUpdated;
+        await base.OnInitializedAsync();
+    }
+
+    private void ZoneUpdated(object sender, ZoneStatus status)
+    {
+        //check for zone number and the sender is not this object
+        if (status.ZoneNumber != ZoneNumber)
+            return;
+
+        Debug.WriteLine($"ZoneControl.ZoneUpdated {status}");
+
+        //update status
+        Status = status;
+
+        RefreshState();
+    }
+
+    public void RefreshState()
+    {
+        lock (_lock)
+        {
+            Debug.WriteLine($"ZoneControl.RefreshState {Status}");
+
+            //update values
+            var hasChanges = false;
+            if (Power != Status.PowerOn)
+            {
+                Power = Status.PowerOn;
+                hasChanges = true;
+            }
+
+            if (Volumn != Status.VolumnPercent)
+            {
+                Volumn = Status.VolumnPercent;
+                hasChanges = true;
+            }
+
+            if (SelectedSource != Status.SelectedSource)
+            {
+                SelectedSource = Status.SelectedSource;
+                hasChanges = true;
+            }
+
+            //call the state changed if something was updated
+            if(hasChanges)
+                StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        Amp.ZoneUpdated -= ZoneUpdated;
+    }
+
+    private void TogglePower(bool value)
+    {
+        if (IgnoreChanges) return;
+        if (Power == value) return;
+
+        Power = value;
+
+        System.Diagnostics.Debug.WriteLine($"TogglePower: Zone {ZoneNumber} ");
+
+        if (Power)
+        {
+            var requests = new List<AmpCommand>();
+            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.PowerOn });
+            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.Volumn, Value = Volumn });
+            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.Source, Value = SelectedSource });
+
+            Amp.Request(requests);
+        }
+        else
+            Amp.Request(ZoneNumber, AmpCommandAction.PowerOff);
+    }
+
+    private void ChangeVolumn(int newVolumn)
+    {
+        //Debug.WriteLine($"ChangeVolumn: Zone {ZoneNumber} Volumn {Volumn} New Volumn {newVolumn}");
+        if (IgnoreChanges) return;
+        if (newVolumn == Volumn) return;
+
+        var diff = newVolumn - Volumn;
+
+        if (diff > 6)
+            Volumn += 6;
+        else if (diff < -6)
+            Volumn += -6;
+        else
+            Volumn += diff;
+
+        Debug.WriteLine($"ChangeVolumn: --- Changing New Volumn {Volumn} ----");
+        Amp.Request(ZoneNumber, AmpCommandAction.Volumn, Volumn);
+    }
+
+    private void ChangeSource(int newSource)
+    {
+        if (IgnoreChanges) return;
+        if (SelectedSource == newSource) return;
+
+        SelectedSource = newSource;
+        Amp.Request(ZoneNumber, AmpCommandAction.Source, newSource);
+    }
+
+    #region Volumn Animation
+    
+    private void ToggleExpandedView()
+    {
+        Expanded = !Expanded;
+    }
+
+    private void Touchstart(TouchEventArgs e)
+    {
+        TouchActive = true;
+    }
+
+    private void Touchend(TouchEventArgs e)
+    {
+        TouchActive = false;
+    }
+    
+    #endregion
+}
