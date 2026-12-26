@@ -1,0 +1,133 @@
+@implements IDisposable
+
+@inject GainWizardService Wizard
+@inject IAmplifierControlService Amp
+@inject ZoneNameService ZoneNameService
+@inject SourceNamesService SourceNames
+@inject BackButtonService BackButton
+
+<div class="gain-wizard" role="dialog" aria-label="Set up gain by ear">
+    <div class="progress">
+        <span>Step @((int)Wizard.Step) of 3</span>
+        <ConnectionStatus State="@Amp.ConnectionState" />
+    </div>
+
+    <div class="body">
+        @switch (Wizard.Step)
+        {
+            case GainWizardStep.PickZone:
+                <h3>Pick a starting zone</h3>
+                <p>All zones are now silent. Start with your loudest speakers if you know which they are.</p>
+                @for (var i = 1; i <= 6; i++)
+                {
+                    var zone = i;
+                    <button type="button" class="zone" disabled="@(!Connected)" @onclick="() => Wizard.PickStartZone(zone)">
+                        <span class="name">@ZoneName(zone)</span>
+                        <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
+                    </button>
+                }
+                break;
+
+            case GainWizardStep.SetLevel:
+                <h3>Set a level in @ZoneName(Wizard.StartZone)</h3>
+                <p>Choose a source and a normal listening volume. It plays as you change it.</p>
+                <div class="sources">
+                    @for (var i = 1; i <= SourceNames.SourceNames.Count; i++)
+                    {
+                        var source = i;
+                        <button type="button" class="@(source == Wizard.Source ? "active" : "")" aria-pressed="@(source == Wizard.Source ? "true" : "false")"
+                                disabled="@(!Connected)" @onclick="() => Wizard.SetSource(source)">
+                            @SourceNames.SourceNames[source - 1]
+                        </button>
+                    }
+                </div>
+                <div class="level">
+                    <SheetSlider Label="Volume" ValueText="@Wizard.Volume.ToString()" Min="0" Max="GainWizardService.MaxTestVolume"
+                                 Value="Wizard.Volume" ValueChanged="Wizard.SetVolume" />
+                </div>
+                break;
+
+            case GainWizardStep.Match:
+                <h3>Match the other zones</h3>
+                <p>Tap a zone to hear it, then adjust it until it sounds as loud as @ZoneName(Wizard.StartZone). Tap it again to mute it. Zones can differ by up to @VolumeUtils.MaxGain.</p>
+                @for (var i = 1; i <= 6; i++)
+                {
+                    var zone = i;
+                    var playing = Wizard.IsPlaying(zone);
+                    <div class="zone @(playing ? "playing" : "")">
+                        <button type="button" class="toggle" aria-pressed="@(playing ? "true" : "false")" disabled="@(!Connected)" @onclick="() => Wizard.TogglePlaying(zone)">
+                            <MudIcon Icon="@(playing ? Icons.Material.Filled.VolumeUp : Icons.Material.Filled.VolumeOff)" />
+                            <span class="name">@ZoneName(zone)</span>
+                        </button>
+                        @if (zone == Wizard.StartZone)
+                        {
+                            <span class="note">Starting zone</span>
+                        }
+                        else if (playing)
+                        {
+                            <GainStepper Name="@ZoneName(zone)" Value="Wizard.GetGain(zone)"
+                                         CanLower="Connected && Wizard.CanAdjust(zone, -1)"
+                                         CanRaise="Connected && Wizard.CanAdjust(zone, 1)"
+                                         Changed="change => Wizard.Adjust(zone, change)" />
+                        }
+                        else
+                        {
+                            <span class="note">@GainStepper.Text(Wizard.GetGain(zone))</span>
+                        }
+                    </div>
+                }
+                break;
+        }
+    </div>
+
+    <div class="actions">
+        <button type="button" @onclick="Cancel">Cancel</button>
+        @if (Wizard.Step == GainWizardStep.SetLevel)
+        {
+            <button type="button" class="main" disabled="@(Wizard.Volume == 0)" @onclick="Wizard.StartMatching">Match other zones</button>
+        }
+        else if (Wizard.Step == GainWizardStep.Match)
+        {
+            <button type="button" class="main" @onclick="Save">Save and finish</button>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Raised with a message about the outcome.</summary>
+    [Parameter] public EventCallback<string> OnClosed { get; set; }
+
+    private bool Connected => Amp.ConnectionState == ConnectionState.Connected;
+    private string RestoreText => Wizard.NeedsRestore
+        ? "The amplifier is offline, so your zones are still silent. The home page will offer to restore them once it reconnects."
+        : "What was playing before is back.";
+
+    protected override void OnInitialized()
+    {
+        BackButton.Handler = () => InvokeAsync(Cancel);
+        Amp.ConnectionStateChanged += OnConnectionStateChanged;
+    }
+
+    public void Dispose()
+    {
+        BackButton.Handler = null;
+        Amp.ConnectionStateChanged -= OnConnectionStateChanged;
+    }
+
+    private void OnConnectionStateChanged(object? sender, ConnectionState state) => InvokeAsync(StateHasChanged);
+
+    private string ZoneName(int zone) => ZoneNameService.ZoneNames[zone];
+
+    private async Task Cancel()
+    {
+        Wizard.Cancel();
+        await OnClosed.InvokeAsync($"Gains not changed. {RestoreText}");
+    }
+
+    private async Task Save()
+    {
+        var loudest = Wizard.Save();
+        var shifted = loudest is int zone ? $"{ZoneName(zone)} was the loudest, so it is now 0 and the others moved up. " : "";
+        await OnClosed.InvokeAsync($"Gains saved. {shifted}{RestoreText}");
+    }
+}

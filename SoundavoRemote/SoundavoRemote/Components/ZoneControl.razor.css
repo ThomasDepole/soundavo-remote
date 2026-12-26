@@ -69,3 +69,15 @@
 .zone-control .slider.active {
   visibility: hidden;
 }
+.zone-control.has-gain {
+  height: 122px;
+}
+.zone-control.has-gain .slider {
+  bottom: 32px;
+}
+.zone-control .gain {
+  bottom: 10px;
+  left: 0;
+  width: 100%;
+  padding: 0 10px;
+}

@@ -1,0 +1,20 @@
+<div class="gain-stepper">
+    <button type="button" aria-label="Lower gain for @Name" disabled="@(!CanLower)" @onclick="() => Changed.InvokeAsync(-1)">
+        <MudIcon Icon="@Icons.Material.Filled.Remove" />
+    </button>
+    <span class="value">@Text(Value)</span>
+    <button type="button" aria-label="Raise gain for @Name" disabled="@(!CanRaise)" @onclick="() => Changed.InvokeAsync(1)">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />
+    </button>
+</div>
+
+@code {
+    [Parameter] public string Name { get; set; } = string.Empty;
+    [Parameter] public int Value { get; set; }
+    [Parameter] public bool CanLower { get; set; }
+    [Parameter] public bool CanRaise { get; set; }
+    /// <summary>Raised with -1 or 1.</summary>
+    [Parameter] public EventCallback<int> Changed { get; set; }
+
+    public static string Text(int gain) => gain > 0 ? $"+{gain}" : gain.ToString();
+}

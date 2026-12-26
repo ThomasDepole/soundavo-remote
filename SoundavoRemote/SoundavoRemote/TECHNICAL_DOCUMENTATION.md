@@ -55,7 +55,9 @@ These amplifiers use the same underlying firmware and command protocol, making t
 
 - **ZoneControl**: Individual zone control interface with power, volume, and source selection
 - **GroupedControl**: Master controls affecting multiple zones
-- **ZoneGainControl**: Individual gain adjustment controls
+- **ZoneGainControl**: Sets a zone's gain (0 to +10 amp steps, added to the set volume and capped at 38)
+- **GainWizard**: Sets the gains by ear, then restores what was playing
+- **GainBar**: Shows the amp's real volume under a zone's volume slider
 
 ## Serial Communication Protocol
 

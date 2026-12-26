@@ -1,0 +1,28 @@
+.gain-stepper {
+  display: flex;
+  align-items: center;
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 8px;
+  background-color: #222933;
+  color: white;
+}
+button:disabled {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.value {
+  width: 44px;
+  color: white;
+  font-size: 18px;
+  font-weight: bold;
+  text-align: center;
+}

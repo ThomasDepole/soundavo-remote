@@ -27,6 +27,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<StorageService>();
 		builder.Services.AddSingleton<BackButtonService>();
 		builder.Services.AddSingleton<AppContextService>();
+		builder.Services.AddSingleton<GainWizardService>();
 
         builder.Services.AddMauiBlazorWebView();
 		#if DEBUG

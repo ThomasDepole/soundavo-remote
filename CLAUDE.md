@@ -24,14 +24,15 @@ The solution is `SoundavoRemote/SoundavoRemote.sln`. The project folder is `Soun
   - `NetworkDiscoveryService.cs` - subnet ping + TCP scan for amps on port 8080.
   - `AppContextService.cs` - persisted app state (`AmpIP`, zone names, gains).
   - `ZoneNameService.cs`, `SourceNamesService.cs` - custom labels.
-  - `BackButtonService.cs` - lets an open `ControlSheet` take the Android back button; `Platforms/Android/MainActivity.cs` asks it before the web view.
+  - `GainWizardService.cs` - "Set up by ear" on the gain page. Stores what was playing (`gainwizard_restore`), silences the zones, then restores on save or cancel. If it can't (app killed, amp offline), `Pages/Index.razor` offers to restore.
+  - `BackButtonService.cs` - lets an open `ControlSheet` or `GainWizard` take the Android back button; `Platforms/Android/MainActivity.cs` asks it before the web view.
   - `StorageService.cs` - wraps MAUI `SecureStorage` + Newtonsoft JSON.
   - `ZoneStatusCache.cs` - in-memory status. **Contains hard-coded fake zones**, see Known issues.
 - `Utils/TcpPortConnection.cs` - socket wrapper (send `data + "\r"`, read until expected line count, strip `#`).
-- `Utils/VolumeUtils.cs` - percent (0-100) <-> amp volume (0-38).
+- `Utils/VolumeUtils.cs` - percent (0-100) <-> amp volume (0-38), and `ApplyGain`/`RemoveGain`.
 - `Models/` - `AmpCommand` (+ `AmpCommandAction` enum), `DiscoveredAmplifier`.
-- `Pages/` - routes: `/` (Index, zone control), `/changeampconnection` (discovery + manual IP), `/Presets` (stub), `/GainSettings` (stub-ish), `/settings`, `/settings/zonenames`, `/settings/sourcenames`.
-- `Components/` - `ZoneControl`, `GroupedControl` (master controls), `ControlSheet` (fullscreen controls opened by tapping a zone or Master; shows the source cards while the source slider is held and raises `SourceSelected` once, on release), `SheetSlider`, `ZoneGainControl`, `ConnectionStatus`, `NavItem`.
+- `Pages/` - routes: `/` (Index, zone control), `/changeampconnection` (discovery + manual IP), `/Presets` (stub), `/GainSettings` (zone gains and the wizard), `/settings`, `/settings/zonenames`, `/settings/sourcenames`.
+- `Components/` - `ZoneControl`, `GroupedControl` (master controls), `ControlSheet` (fullscreen controls opened by tapping a zone or Master; shows the source cards while the source slider is held and raises `SourceSelected` once, on release), `SheetSlider`, `GainBar` (real volume under the slider), `ZoneGainControl`, `GainStepper`, `GainWizard`, `ConnectionStatus`, `NavItem`.
 - `Shared/` - `MainLayout`, `BottomNav`, `SurveyPrompt` (template leftover).
 - `Platforms/` - per-OS entry points and manifests (Android, iOS, MacCatalyst, Windows, Tizen).
 - `Data/` - template leftovers (`WeatherForecastService`). Safe to delete if unused.
@@ -56,6 +57,7 @@ Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 - Control: `<1{zone}{CMD}{value}\r`. Zone digit: `1`-`6` for a single controller, `0` = all zones on that controller. Commands: `PR` (power 00/01), `MU` (mute 00/01), `VO` (volume 00-38), `CH` (source 01-06), `BS` (bass 00-14), `TR` (treble 00-14), `BL` (balance 00-20).
 - Status: send `?10\r`. Response is `>` + zone lines. Index positions (0-based in code): zone `[2]`, power `[6]`, mute `[8]`, volume `[11..12]`, treble `[13..14]`, bass `[15..16]`, balance `[17..18]`, source `[19..20]`, keypad `[22]`. Bass and treble are stored as `value - 7` for display (-7..+7 dB), and balance as `value - 10` (-10 left..+10 right).
 - Volume: the amp uses 0-38 raw. The UI uses 0-100%. Convert with `VolumeUtils` (`PercentToVolume`, `VolumeToPercent`). Do not hand-roll the math.
+- Gain: each zone has a gain of 0 to +10 amp steps, stored in `AppContext.ZoneGains`. Output is `min(38, set + gain)`, and 0 stays 0. It only goes up, so the loudest zone stays at 0 and quiet levels stay matched. Only `GenericAmplifierControlService` applies it. `ZoneStatus.Volume` is the amp's real volume; `SetVolume`/`VolumnPercent` is what the user set, which the amp doesn't know. A poll changes `SetVolume` only when the amp's volume moved on its own (keypad or another app). `AppContext.GainEnabled` is the on/off toggle on the gain page: use `GetZoneGain` for the gain in effect and `GetSavedZoneGain` for the setting. `AmpCommandAction.OutputVolume` bypasses gain, for the wizard.
 - Expanded systems: controller = `(zone - 1) / 6`, local zone = `(zone - 1) % 6 + 1`. The code supports this in `GenericAmplifierControlService`, but the UI only connects to one port (8080) today.
 - Responses end with `\r\n`. A `#` can appear in responses and is stripped in `TcpPortConnection`.
 - Commands are sent with a 50 ms sleep when no response is expected. Don't remove it casually; the amp drops commands sent too fast.
@@ -80,7 +82,7 @@ These are current behaviour, not design. Check before assuming a feature works.
 2. **`Request()` throws for unsupported actions.** `Mute` is not wired and hits `default: throw new NotImplementedException` synchronously on the caller's thread.
 3. **Commands are dropped while disconnected.** `Request()` does not queue them, so they are not replayed on reconnect; the controls snap back.
 4. **Custom zone names are overwritten.** `GetStatus()` renames every zone to `Zone{n}`, so names from `ZoneNameService` don't reach the status model.
-5. **Gain feature is a stub.** `AppContext.ZoneGains` is stored, but `ZoneGainControl` displays `Status.Volume`. Gains are not applied to any command.
+5. **Gain is untested on hardware.** It was checked against a fake amp only. Gains are stored per phone. Changing the gain of a zone that is off takes effect when the app next sets its volume, not when a keypad turns it on.
 6. **`TcpPortConnection.IsConnected` is unreliable.** It can stay true after the peer drops. The service ignores it and treats a short status reply as a lost connection.
 7. **Discovery is /24-only and broad.** `IsPrivateNetwork` matches every `172.*` address, not only 172.16-31. Any non-/24 mask is treated as /24. It pings then TCP-probes 254 hosts per subnet.
 8. **Port is hard-coded.** `Pages/Index.razor` calls `SetAddress(ip, 8080)`. Discovery and manual connection also assume 8080.

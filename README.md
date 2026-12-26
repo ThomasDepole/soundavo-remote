@@ -12,12 +12,13 @@ Built to replace the manufacturer's app for amplifiers that share the same TCP c
 
 - **Discovery** - scans the local subnet for amplifiers listening on port 8080, or connect with a manual IP address.
 - **Zone control** - power, volume and source for each of the six zones.
+- **Gain** - raises zones with quieter speakers by up to 10 amp steps so every zone sounds equally loud. "Set up by ear" walks through matching them, and a toggle turns gain off without losing the values.
 - **Tone controls** - balance, treble and bass for each zone, in a fullscreen view.
 - **Group control** - master controls across zones.
 - **Custom names** - rename zones and sources.
 - **Connection status** - polls the amplifier every second, shows the live state and reconnects automatically.
 
-Still in progress: presets, per-zone gain, and a mute control in the UI. See [CLAUDE.md](CLAUDE.md) for the current list of known gaps.
+Still in progress: presets, and a mute control in the UI. See [CLAUDE.md](CLAUDE.md) for the current list of known gaps.
 
 ## Requirements
 

@@ -5,6 +5,7 @@
 @inject ZoneNameService ZoneNameService
 @inject IAmplifierControlService Amp
 @inject StorageService Storage
+@inject AppContextService Context
 
 @Card(false)
 
@@ -20,12 +21,12 @@
 @code {
     //drawn on the home screen, and again as the header of the fullscreen controls
     private RenderFragment Card(bool inSheet) =>
-        @<div class="zone-control @(inSheet ? "expanded" : "") @(Power ? "powered" : "")">
+        @<div class="zone-control @(inSheet ? "expanded" : "") @(inSheet && Gain > 0 ? "has-gain" : "") @(Power ? "powered" : "")">
             <div class="background"></div>
             <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
             <div class="info" @onclick="OpenSheet">
                 <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
-                <div class="zone-source">@SelectedSourceName</div>
+                <div class="zone-source">@SelectedSourceName@(inSheet && Gain > 0 ? $" · Gain +{Gain}" : "")</div>
             </div>
             <div class="power-switch">
                 <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
@@ -41,6 +42,12 @@
                     @ontouchstart="Touchstart" 
                     @ontouchend="Touchend"  />
             </div>
+            @if (inSheet && Gain > 0)
+            {
+                <div class="gain">
+                    <GainBar SetPercent="Volumn" Output="Output" Gain="Gain" />
+                </div>
+            }
         </div>;
 
     [Parameter]
@@ -49,6 +56,9 @@
     //state properties
     public bool Power { get; set; }
     public int Volumn { get; set; } = 0;
+    /// <summary>The amp's real volume (0-38), which includes the gain. Volumn is only what the user set.</summary>
+    public int Output { get; set; }
+    private int Gain => Context.GetZoneGain(ZoneNumber);
     public bool TouchActive { get; set; } = false;
     public int SelectedSource { get; set; } = 1;
     public int Balance { get; set; }
@@ -111,6 +121,12 @@
             if (Volumn != Status.VolumnPercent)
             {
                 Volumn = Status.VolumnPercent;
+                hasChanges = true;
+            }
+
+            if (Output != Status.Volume)
+            {
+                Output = Status.Volume;
                 hasChanges = true;
             }
 

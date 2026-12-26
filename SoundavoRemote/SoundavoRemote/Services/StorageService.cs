@@ -25,6 +25,8 @@ namespace SoundavoRemote.Services
             await SecureStorage.Default.SetAsync(key, JsonConvert.SerializeObject(value));
         }
 
+        public void Remove(string key) => SecureStorage.Default.Remove(key);
+
         public async Task<T> Get<T>(string key)
         {
             try

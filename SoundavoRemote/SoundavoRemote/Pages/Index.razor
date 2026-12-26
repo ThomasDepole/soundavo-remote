@@ -5,6 +5,7 @@
 @inject IAmplifierControlService Amp
 @inject AppContextService Context
 @inject NavigationManager Nav
+@inject GainWizardService Wizard
 
 <div id="Home" class="wrapper">
     <div class="master">
@@ -16,6 +17,17 @@
         </div>
 
         <GroupedControl />
+
+        @if (Wizard.NeedsRestore && Amp.ConnectionState == ConnectionState.Connected)
+        {
+            <div class="restore" role="status">
+                <span>Gain setup was interrupted, so your zones may be silent.</span>
+                <div>
+                    <button type="button" @onclick="Wizard.Restore">Restore volumes</button>
+                    <button type="button" class="dismiss" @onclick="Wizard.ForgetSnapshot">Dismiss</button>
+                </div>
+            </div>
+        }
     </div>
 
     <div class="content">
@@ -54,6 +66,8 @@
             Nav.NavigateTo("/changeampconnection");
             return;
         }
+
+        await Wizard.LoadInterrupted();
 
         Amp.ConnectionStateChanged += OnConnectionStateChanged;
         Amp.SetAddress(Context.Current.AmpIP, 8080);

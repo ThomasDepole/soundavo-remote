@@ -1,0 +1,53 @@
+.gain-page {
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px 16px;
+}
+.gain-page::-webkit-scrollbar {
+  display: none;
+}
+
+.gain-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.enable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+p {
+  margin: 8px 0 12px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+}
+
+.result {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background-color: #1c5f62;
+  color: white;
+}
+
+.setup {
+  width: 100%;
+  height: 48px;
+  margin-bottom: 16px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #ffb74d;
+  color: #412402;
+  font-size: 16px;
+  font-weight: bold;
+}
+.setup:disabled {
+  opacity: 0.5;
+}

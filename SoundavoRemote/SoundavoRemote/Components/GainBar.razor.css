@@ -1,0 +1,46 @@
+/* the side margins line the ends up with the volume slider's thumb at its limits */
+.gain-bar {
+  position: relative;
+  height: 26px;
+  margin: 0 3px;
+}
+
+.gain-bar > div {
+  position: absolute;
+}
+
+.track, .set {
+  top: 11px;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.track {
+  width: 100%;
+  background-color: #1c5f62;
+}
+
+.set {
+  background-color: white;
+}
+
+.offset {
+  top: 9px;
+  height: 8px;
+  background-color: #ffb74d;
+}
+
+.output {
+  top: 0;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  border-radius: 50%;
+  background-color: #ffb74d;
+  color: #412402;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 26px;
+  text-align: center;
+}

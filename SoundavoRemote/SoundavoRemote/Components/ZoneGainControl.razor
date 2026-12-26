@@ -1,21 +1,16 @@
-﻿@inject SourceNamesService SourceNames
+@implements IDisposable
 @inject ZoneNameService ZoneNameService
 @inject IAmplifierControlService Amp
-@inject StorageService Storage
+@inject AppContextService Context
 
-<div class="zone-gain-control">
-    <div class="background"></div>
-    <div class="info">
-        <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
-    </div>
-    <div class="power-switch">
-        <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
-    </div>
-    <div class="inner">
-        <div class="btn">-</div>
-        <div class="gain"> @Gain </div>
-        <div class="btn">+</div>
-    </div>
+<div class="zone-gain-control @(Status.PowerOn ? "powered" : "")">
+    <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
+    <GainStepper Name="@ZoneNameService.ZoneNames[ZoneNumber]"
+                 Value="Gain"
+                 CanLower="CanChange && Gain > 0"
+                 CanRaise="CanChange && Gain < VolumeUtils.MaxGain"
+                 Changed="ChangeGain" />
+    <MudSwitch Size="Size.Large" T="bool" Checked="Status.PowerOn" CheckedChanged="TogglePower" />
 </div>
 
 @code {
@@ -23,46 +18,49 @@
     public int ZoneNumber { get; set; }
 
     private ZoneStatus Status { get; set; } = new ZoneStatus();
-    public int Gain { get; set; } = 0;
-    public bool Power { get; set; }
+    private int Gain => Context.GetSavedZoneGain(ZoneNumber);
+    private bool CanChange => Context.Current.GainEnabled && Amp.ConnectionState == ConnectionState.Connected;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
-        var allStatus = await Storage.GetStatus();
-        var zone = allStatus?.FirstOrDefault(z => z.ZoneNumber == ZoneNumber);
-
-        if (zone != null)
-        {
-            Status = zone;
-            RefreshState();
-        }
-
-        await base.OnInitializedAsync();
+        Amp.ZoneUpdated += ZoneUpdated;
+        Status = Amp.GetStatus().FirstOrDefault(z => z.ZoneNumber == ZoneNumber) ?? Status;
     }
 
-    private void RefreshState()
+    public void Dispose()
     {
-        Gain = Status.Volume;
-        Power = Status.PowerOn;
+        Amp.ZoneUpdated -= ZoneUpdated;
+    }
+
+    private void ZoneUpdated(object? sender, ZoneStatus status)
+    {
+        if (status.ZoneNumber != ZoneNumber)
+            return;
+
+        Status = status;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ChangeGain(int change)
+    {
+        Context.SetZoneGain(ZoneNumber, Gain + change);
+
+        //sending the same set volume again applies the new gain, so it can be matched by ear
+        if (Status.PowerOn)
+            Amp.Request(ZoneNumber, AmpCommandAction.Volumn, Status.VolumnPercent);
     }
 
     private void TogglePower(bool value)
     {
-        if (Power == value) return;
+        if (Status.PowerOn == value) return;
 
-        Power = value;
-
-        System.Diagnostics.Debug.WriteLine($"TogglePower: Zone {ZoneNumber} ");
-
-        if (Power)
-        {
-            var requests = new List<AmpCommand>();
-            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.PowerOn });
-            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.Volumn, Value = Status.VolumnPercent });
-            requests.Add(new AmpCommand { ZoneNumber = ZoneNumber, Action = AmpCommandAction.Source, Value = Status.SelectedSource });
-
-            Amp.Request(requests);
-        }
+        if (value)
+            Amp.Request(new List<AmpCommand>
+            {
+                new(ZoneNumber, AmpCommandAction.PowerOn),
+                new(ZoneNumber, AmpCommandAction.Volumn, Status.VolumnPercent),
+                new(ZoneNumber, AmpCommandAction.Source, Status.SelectedSource)
+            });
         else
             Amp.Request(ZoneNumber, AmpCommandAction.PowerOff);
     }

@@ -30,9 +30,11 @@ namespace SoundavoRemote.Services
         private volatile bool _publishAll;
         private bool _seeded;
         private readonly StorageService _storage;
+        private readonly AppContextService _context;
 
-        public GenericAmplifierControlService(ZoneStatusCache zoneStatusCache, StorageService storage)
+        public GenericAmplifierControlService(ZoneStatusCache zoneStatusCache, StorageService storage, AppContextService context)
         {
+            _context = context;
             ZoneStatusCache = zoneStatusCache;
             _storage = storage;
         }
@@ -91,7 +93,12 @@ namespace SoundavoRemote.Services
                         zone.PowerOn = false;
                         break;
                     case AmpCommandAction.Volumn:
-                        zone.Volume = VolumeUtils.PercentToVolume(cmd.Value);
+                        zone.SetVolume = VolumeUtils.PercentToVolume(cmd.Value);
+                        zone.Volume = VolumeUtils.ApplyGain(zone.SetVolume.Value, _context.GetZoneGain(zone.ZoneNumber));
+                        break;
+                    case AmpCommandAction.OutputVolume:
+                        zone.SetVolume = VolumeUtils.RemoveGain(cmd.Value, _context.GetZoneGain(zone.ZoneNumber));
+                        zone.Volume = cmd.Value;
                         break;
                     case AmpCommandAction.Source:
                         zone.SelectedSource = cmd.Value;
@@ -193,9 +200,9 @@ namespace SoundavoRemote.Services
                         if (_conns == null)
                             Connect();
 
-                        SendQueuedCommands(token);
-
+                        //read first, so a request that arrives while sending discards this poll
                         var revision = Volatile.Read(ref _revision);
+                        SendQueuedCommands(token);
                         var statuses = ReadStatus();
                         failures = 0;
                         Publish(statuses, revision, token);
@@ -274,7 +281,10 @@ namespace SoundavoRemote.Services
                         SetPowerOff(cmd.ZoneNumber);
                         break;
                     case AmpCommandAction.Volumn:
-                        SetVolume(VolumeUtils.PercentToVolume(cmd.Value), cmd.ZoneNumber);
+                        SetVolume(VolumeUtils.ApplyGain(VolumeUtils.PercentToVolume(cmd.Value), _context.GetZoneGain(cmd.ZoneNumber)), cmd.ZoneNumber);
+                        break;
+                    case AmpCommandAction.OutputVolume:
+                        SetVolume(cmd.Value, cmd.ZoneNumber);
                         break;
                     case AmpCommandAction.Source:
                         SetSource(cmd.Value, cmd.ZoneNumber);
@@ -335,6 +345,9 @@ namespace SoundavoRemote.Services
                 _publishAll = false;
 
                 var current = ZoneStatusCache.ZoneStatuses;
+                foreach (var status in statuses)
+                    status.SetVolume = FindSetVolume(status, current.FirstOrDefault(c => c.ZoneNumber == status.ZoneNumber));
+
                 var changed = statuses
                     .Where(s => publishAll || !s.SameAs(current.FirstOrDefault(c => c.ZoneNumber == s.ZoneNumber)))
                     .ToList();
@@ -346,6 +359,18 @@ namespace SoundavoRemote.Services
                 foreach (var status in changed)
                     ZoneUpdated?.Invoke(this, status);
             });
+        }
+
+        //The amp only reports its output, which includes the gain. Keep the volume the user set
+        //unless the output moved on its own, which means a keypad or another app changed it.
+        private int FindSetVolume(ZoneStatus polled, ZoneStatus? known)
+        {
+            var gain = _context.GetZoneGain(polled.ZoneNumber);
+            if (known?.SetVolume is int setVolume
+                && (polled.Volume == known.Volume || polled.Volume == VolumeUtils.ApplyGain(setVolume, gain)))
+                return setVolume;
+
+            return VolumeUtils.RemoveGain(polled.Volume, gain);
         }
 
         private void SetState(ConnectionState state)
@@ -506,8 +531,12 @@ namespace SoundavoRemote.Services
         public bool Muted { get; set; }
         public bool KeypadConnected { get; set; }
         public int SelectedSource { get; set; }
+        /// <summary>What the amp is really set to (0-38), including the zone's gain.</summary>
         public int Volume { get; set; }
-        public int VolumnPercent => VolumeUtils.VolumeToPercent(Volume);
+        /// <summary>What the user set (0-38), before gain. The amp doesn't know this value.</summary>
+        public int? SetVolume { get; set; }
+        /// <summary>The set volume for the sliders, not the output.</summary>
+        public int VolumnPercent => VolumeUtils.VolumeToPercent(SetVolume ?? Volume);
         public int Bass { get; set; }
         public int Treble { get; set; }
         /// <summary>-10 (left) to 10 (right)</summary>
@@ -535,6 +564,7 @@ namespace SoundavoRemote.Services
             && KeypadConnected == other.KeypadConnected
             && SelectedSource == other.SelectedSource
             && Volume == other.Volume
+            && SetVolume == other.SetVolume
             && Bass == other.Bass
             && Treble == other.Treble
             && Balance == other.Balance;

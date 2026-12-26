@@ -164,6 +164,9 @@ namespace SoundavoRemote.Services
                     case AmpCommandAction.Volumn:
                         GetZone(cmd.ZoneNumber).Volume = VolumeUtils.PercentToVolume(cmd.Value);
                         break;
+                    case AmpCommandAction.OutputVolume:
+                        GetZone(cmd.ZoneNumber).Volume = cmd.Value;
+                        break;
                     case AmpCommandAction.Source:
                         GetZone(cmd.ZoneNumber).SelectedSource = cmd.Value;
                         break;

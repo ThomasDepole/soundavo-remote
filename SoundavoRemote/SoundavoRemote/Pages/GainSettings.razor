@@ -1,21 +1,115 @@
-﻿@page "/GainSettings"
+@page "/GainSettings"
+@implements IDisposable
 
-<h3>GainSettings</h3>
+@inject IAmplifierControlService Amp
+@inject GainWizardService Wizard
+@inject AppContextService Context
+@inject IDialogService Dialogs
+@inject BackButtonService BackButton
 
-<div class="wrapper">
-    <GroupedControl />
+@if (Wizard.Step != GainWizardStep.Closed)
+{
+    <GainWizard OnClosed="WizardClosed" />
+}
+else
+{
+    <div class="gain-page">
+        <div class="gain-header">
+            <h3>Gain</h3>
+            <ConnectionStatus State="@Amp.ConnectionState" />
+        </div>
 
-    <div class="content">
-        <ZoneGainControl ZoneNumber="1" />
-        <ZoneGainControl ZoneNumber="2" />
-        <ZoneGainControl ZoneNumber="3" />
-        <ZoneGainControl ZoneNumber="4" />
-        <ZoneGainControl ZoneNumber="5" />
-        <ZoneGainControl ZoneNumber="6" />
+        <div class="enable">
+            <span>Gain adjustment</span>
+            <MudSwitch Size="Size.Large" T="bool" Checked="SwitchOn" CheckedChanged="ToggleGain"
+                       Disabled="@(Amp.ConnectionState != ConnectionState.Connected)" aria-label="Gain adjustment" />
+        </div>
+
+        <p>Raise the zones with quieter speakers until every zone sounds as loud as the others. Leave the loudest zone at 0.</p>
+
+        <button type="button" class="setup" disabled="@(Amp.ConnectionState != ConnectionState.Connected)" @onclick="StartWizard">
+            Set up by ear
+        </button>
+
+        @if (Result != null)
+        {
+            <p class="result" role="status">@Result</p>
+        }
+
+        <GroupedControl />
+
+        @for (var i = 1; i <= 6; i++)
+        {
+            <ZoneGainControl @key="i" ZoneNumber="i" />
+        }
     </div>
-    
-</div>
+}
 
 @code {
+    private string? Result { get; set; }
+    private bool GainEnabled => Context.Current.GainEnabled;
+    private bool SwitchOn { get; set; }
 
+    protected override void OnInitialized()
+    {
+        SwitchOn = GainEnabled;
+        Amp.ConnectionStateChanged += OnConnectionStateChanged;
+    }
+
+    public void Dispose()
+    {
+        Amp.ConnectionStateChanged -= OnConnectionStateChanged;
+    }
+
+    private void OnConnectionStateChanged(object? sender, ConnectionState state) => InvokeAsync(StateHasChanged);
+
+    private async Task ToggleGain(bool enable)
+    {
+        if (enable == GainEnabled) return;
+
+        //follow the tap while asking; otherwise Blazor sees no change on cancel and the switch stays flipped
+        SwitchOn = enable;
+
+        var title = enable ? "Turn on gain adjustment?" : "Turn off gain adjustment?";
+        var dialog = await Dialogs.ShowAsync<MudMessageBox>(title, new DialogParameters
+        {
+            [nameof(MudMessageBox.Title)] = title,
+            [nameof(MudMessageBox.Message)] = enable
+                ? "Your saved gains will be added again. Zones that are playing may get louder right away."
+                : "Every zone will play at the volume you set. Zones that are playing may get quieter right away. Your gains are kept.",
+            [nameof(MudMessageBox.YesText)] = enable ? "Turn on" : "Turn off",
+            [nameof(MudMessageBox.CancelText)] = "Cancel"
+        });
+
+        BackButton.Handler = () => InvokeAsync(() => dialog.Close());
+        var result = await dialog.Result;
+        BackButton.Handler = null;
+
+        //the amp may have dropped off while the question was open
+        if (result.Data is not true || Amp.ConnectionState != ConnectionState.Connected)
+        {
+            SwitchOn = GainEnabled;
+            return;
+        }
+
+        Context.SetGainEnabled(enable);
+
+        //sending the same set volumes again adds or removes the gain
+        Amp.Request(Amp.GetStatus()
+            .Where(z => z.PowerOn)
+            .Select(z => new AmpCommand(z.ZoneNumber, AmpCommandAction.Volumn, z.VolumnPercent))
+            .ToList());
+    }
+
+    private async Task StartWizard()
+    {
+        Result = null;
+        await Wizard.Begin();
+    }
+
+    private void WizardClosed(string result)
+    {
+        Result = result;
+        SwitchOn = GainEnabled; //saving turns gain on
+    }
 }

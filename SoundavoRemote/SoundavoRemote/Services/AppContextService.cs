@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using SoundavoRemote.Utils;
 
 namespace SoundavoRemote.Services
 {
@@ -13,6 +14,7 @@ namespace SoundavoRemote.Services
         public string? AmpIP { get; set; }
         public List<string> ZoneNames { get; set; } = new();
         public List<int> ZoneGains { get; set; } = new();
+        public bool GainEnabled { get; set; } = true;
     }
 
     public class AppContextService
@@ -76,9 +78,34 @@ namespace SoundavoRemote.Services
             _ = Save();
         }
 
+        /// <summary>Amp steps to add to the zone's set volume right now: 0 while gain is turned off.</summary>
+        public int GetZoneGain(int zoneNumber) => Current.GainEnabled ? GetSavedZoneGain(zoneNumber) : 0;
+
+        /// <summary>The zone's gain setting (0 to VolumeUtils.MaxGain), kept while gain is turned off.</summary>
+        public int GetSavedZoneGain(int zoneNumber)
+        {
+            var gains = Current.ZoneGains;
+            return zoneNumber <= gains.Count ? Math.Clamp(gains[zoneNumber - 1], 0, VolumeUtils.MaxGain) : 0;
+        }
+
         public void SetZoneGain(int zoneNumber, int gain)
         {
-            Current.ZoneGains[zoneNumber - 1] = gain;
+            var gains = Enumerable.Range(1, 6).Select(GetSavedZoneGain).ToList();
+            gains[zoneNumber - 1] = gain;
+            SetZoneGains(gains);
+        }
+
+        public void SetGainEnabled(bool enabled)
+        {
+            Current.GainEnabled = enabled;
+            ContextUpdated?.Invoke(this, Current);
+            _ = Save();
+        }
+
+        public void SetZoneGains(IEnumerable<int> gains)
+        {
+            //replaced rather than edited, because the amp worker reads it from another thread
+            Current.ZoneGains = gains.Select(g => Math.Clamp(g, 0, VolumeUtils.MaxGain)).ToList();
             ContextUpdated?.Invoke(this, Current);
             _ = Save();
         }

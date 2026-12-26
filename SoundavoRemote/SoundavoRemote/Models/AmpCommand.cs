@@ -26,7 +26,10 @@ namespace SoundavoRemote.Models
     {
         PowerOn,
         PowerOff,
+        /// <summary>Set volume in percent. The service adds the zone's gain.</summary>
         Volumn,
+        /// <summary>Exact amp volume (0-38), ignoring the zone's gain. Used by the gain wizard.</summary>
+        OutputVolume,
         Source,
         Treble,
         Bass,

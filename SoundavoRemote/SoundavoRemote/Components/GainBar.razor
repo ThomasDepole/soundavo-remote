@@ -1,0 +1,22 @@
+<div class="gain-bar" role="img" aria-label="@($"Gain +{Gain}, real volume {Output}")">
+    <div class="track"></div>
+    <div class="set" style="width: @(Css(Position(SetPercent)))%"></div>
+    <div class="offset" style="left: @(Css(Position(Math.Min(SetPercent, OutputPercent))))%; width: @(Css(Math.Abs(Position(OutputPercent) - Position(SetPercent))))%"></div>
+    <div class="output" style="left: @(Css(Position(OutputPercent)))%">@Output</div>
+</div>
+
+@code {
+    /// <summary>The volume slider's value (1-100), so the bar lines up with its thumb.</summary>
+    [Parameter] public int SetPercent { get; set; }
+    /// <summary>What the amp is really set to (0-38).</summary>
+    [Parameter] public int Output { get; set; }
+    [Parameter] public int Gain { get; set; }
+
+    private int OutputPercent => VolumeUtils.VolumeToPercent(Output);
+
+    //the volume slider runs from 1 to 100
+    private static double Position(int percent) => Math.Clamp((percent - 1) / 99.0 * 100, 0, 100);
+
+    //CSS needs a decimal point whatever the phone's language
+    private static string Css(double value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
