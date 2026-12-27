@@ -1,0 +1,151 @@
+@implements IDisposable
+@inject IAmplifierControlService Amp
+@inject AppContextService Context
+@inject ListeningSessionService Sessions
+@inject SourceNamesService SourceNames
+@inject ZoneNameService ZoneNameService
+
+@Card(false)
+
+@if (Expanded)
+{
+    <ControlSheet Header="Card(true)" SelectedSource="Drafting ? DraftSource : CommonSource" SourceSelected="ChangeSource" OnClose="Close">
+        <Body>
+            <p class="note">
+                @(Picks.Count > 0
+                    ? "The sliders now set up a session. Nothing plays until you start it."
+                    : "Pick zones for a listening session or a new group.")
+            </p>
+            @foreach (var zone in Amp.GetStatus())
+            {
+                <ZoneRow @key="zone.ZoneNumber" ZoneNumber="zone.ZoneNumber" Detail="@SourceNames.Describe(zone)"
+                         Selected="Picks.Contains(zone.ZoneNumber)" OnToggle="() => TogglePick(zone)" />
+            }
+            @if (Picks.Count > 0)
+            {
+                <button type="button" class="wide main" disabled="@(Amp.ConnectionState != ConnectionState.Connected)" @onclick="StartSession">Start listening session</button>
+                <button type="button" class="wide" @onclick="() => Naming = true">Create group</button>
+            }
+        </Body>
+    </ControlSheet>
+}
+
+@if (Naming)
+{
+    <Popup Title="Create group" OnCancel="() => Naming = false">
+        <ChildContent>
+            <p>@string.Join(", ", Picks.Select(z => ZoneNameService.ZoneNames[z]))</p>
+            <input type="text" maxlength="24" placeholder="Outside" aria-label="Group name" @bind="GroupName" @bind:event="oninput" />
+        </ChildContent>
+        <Actions>
+            <button type="button" @onclick="() => Naming = false">Cancel</button>
+            <button type="button" class="main" disabled="@string.IsNullOrWhiteSpace(GroupName)" @onclick="CreateGroup">Create</button>
+        </Actions>
+    </Popup>
+}
+
+@code {
+    private RenderFragment Card(bool inSheet) => inSheet && Picks.Count > 0
+        ? @<ControlCard Name="@($"{Zones(Picks.Count)} selected")" Detail="@($"{ZoneNameService.Describe(Picks.ToList())} · {DraftVolume}%")"
+                        CssClass="picking" InSheet="true" Volume="DraftVolume" VolumeChanged="ChangeVolume" />
+        : @<ControlCard Name="All" Detail="@Detail(inSheet)" CssClass="@(AnyOn ? "powered" : "")" InSheet="inSheet" OnOpen="Open"
+                        ShowSwitch="AnyOn" Power="AnyOn" PowerChanged="TurnAllOff" StateText="Off"
+                        ShowSlider="AnyOn || inSheet" Volume="Drafting ? DraftVolume : LoudestOn!.VolumnPercent" VolumeChanged="ChangeVolume" />;
+
+    private bool Expanded { get; set; }
+    private bool Naming { get; set; }
+    private string GroupName { get; set; } = string.Empty;
+
+    //while zones are picked, or nothing is on, the sliders set up a session instead of changing what is playing
+    private SortedSet<int> Picks { get; } = new();
+    private bool Drafting => Picks.Count > 0 || !AnyOn;
+    private int DraftVolume { get; set; } = 30;
+    private int DraftSource { get; set; } = 1;
+
+    private List<ZoneStatus> ZonesOn => Amp.GetStatus().Where(z => z.PowerOn).ToList();
+    private bool AnyOn => ZonesOn.Count > 0;
+    private ZoneStatus? LoudestOn => ZonesOn.MaxBy(z => z.VolumnPercent);
+    private int? CommonSource => SourceNamesService.CommonSource(ZonesOn);
+
+    protected override void OnInitialized()
+    {
+        Amp.ZoneUpdated += OnZoneUpdated;
+        Amp.ConnectionStateChanged += OnConnectionStateChanged;
+    }
+
+    public void Dispose()
+    {
+        Amp.ZoneUpdated -= OnZoneUpdated;
+        Amp.ConnectionStateChanged -= OnConnectionStateChanged;
+    }
+
+    private void OnZoneUpdated(object? sender, ZoneStatus status) => InvokeAsync(StateHasChanged);
+    private void OnConnectionStateChanged(object? sender, ConnectionState state) => InvokeAsync(StateHasChanged);
+
+    private static string Zones(int count) => count == 1 ? "1 zone" : $"{count} zones";
+
+    private string Detail(bool inSheet)
+    {
+        if (AnyOn)
+            return $"{Zones(ZonesOn.Count)} on · {SourceNames.Describe(CommonSource)}";
+        return inSheet ? "Everything is off" : "Tap to pick zones";
+    }
+
+    private void Open() => Expanded = true;
+
+    private void Close()
+    {
+        Expanded = false;
+        Naming = false;
+        GroupName = string.Empty;
+        Picks.Clear();
+    }
+
+    private void TogglePick(ZoneStatus zone)
+    {
+        //start from what All shows, so picking a zone doesn't move the sliders
+        if (!Drafting)
+        {
+            DraftVolume = LoudestOn!.VolumnPercent;
+            DraftSource = CommonSource ?? (zone.PowerOn ? zone : LoudestOn).SelectedSource;
+        }
+
+        if (!Picks.Remove(zone.ZoneNumber))
+            Picks.Add(zone.ZoneNumber);
+    }
+
+    private void ChangeVolume(int percent)
+    {
+        if (Drafting)
+            DraftVolume = percent;
+        else
+            RequestForZonesOn(AmpCommandAction.Volumn, percent);
+    }
+
+    private void ChangeSource(int source)
+    {
+        if (Drafting)
+            DraftSource = source;
+        else
+            RequestForZonesOn(AmpCommandAction.Source, source);
+    }
+
+    //All can't turn zones on, so it never starts one that nobody asked for, such as outside
+    private void TurnAllOff() => RequestForZonesOn(AmpCommandAction.PowerOff, 0);
+
+    private void RequestForZonesOn(AmpCommandAction action, int value) =>
+        Amp.Request(ZonesOn.Select(z => new AmpCommand(z.ZoneNumber, action, value)).ToList());
+
+    private void StartSession()
+    {
+        var zones = Picks.ToList();
+        Close();
+        Sessions.Start(zones, DraftVolume, DraftSource);
+    }
+
+    private void CreateGroup()
+    {
+        Context.AddGroup(GroupName.Trim(), Picks);
+        Close();
+    }
+}

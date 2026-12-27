@@ -14,7 +14,9 @@ Built to replace the manufacturer's app for amplifiers that share the same TCP c
 - **Zone control** - power, volume and source for each of the six zones.
 - **Gain** - raises zones with quieter speakers by up to 10 amp steps so every zone sounds equally loud. "Set up by ear" walks through matching them, and a toggle turns gain off without losing the values.
 - **Tone controls** - balance, treble and bass for each zone, in a fullscreen view.
-- **Group control** - master controls across zones.
+- **All** - volume and source for every zone that is on, and one switch to turn them all off. It never turns zones on.
+- **Listening sessions** - pick zones from All and control them together until you end the session. It shows when a keypad puts a zone out of sync and can match the zones again.
+- **Groups** - save sets of zones, such as "Outside", to control together whenever you need them.
 - **Custom names** - rename zones and sources.
 - **Connection status** - polls the amplifier every second, shows the live state and reconnects automatically.
 

@@ -6,6 +6,7 @@
 @inject IAmplifierControlService Amp
 @inject StorageService Storage
 @inject AppContextService Context
+@inject ListeningSessionService Sessions
 
 @Card(false)
 
@@ -18,19 +19,41 @@
     </ControlSheet>
 }
 
+@if (Releasing)
+{
+    <Popup Title="@($"Release {ZoneNameService.ZoneNames[ZoneNumber]}?")" OnCancel="() => Releasing = false">
+        <ChildContent>
+            <p>The listening session is controlling this zone. @(Power ? "It keeps playing" : "It stays off"), and you can control it on its own.</p>
+        </ChildContent>
+        <Actions>
+            <button type="button" @onclick="() => Releasing = false">Keep in session</button>
+            <button type="button" class="main" @onclick="Release">Release zone</button>
+        </Actions>
+    </Popup>
+}
+
 @code {
     //drawn on the home screen, and again as the header of the fullscreen controls
     private RenderFragment Card(bool inSheet) =>
-        @<div class="zone-control @(inSheet ? "expanded" : "") @(inSheet && Gain > 0 ? "has-gain" : "") @(Power ? "powered" : "")">
+        @<div class="zone-control @(inSheet ? "expanded" : "") @(inSheet && Gain > 0 ? "has-gain" : "") @(Power ? "powered" : "") @(InSession ? "in-session" : "")">
             <div class="background"></div>
             <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(Volumn)%"></div>
             <div class="info" @onclick="OpenSheet">
                 <div class="zone-name">@ZoneNameService.ZoneNames[ZoneNumber]</div>
-                <div class="zone-source">@SelectedSourceName@(inSheet && Gain > 0 ? $" · Gain +{Gain}" : "")</div>
+                <div class="zone-source">@(InSession ? "In session · " : "")@SelectedSourceName@(inSheet && Gain > 0 ? $" · Gain +{Gain}" : "")</div>
             </div>
-            <div class="power-switch">
-                <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
-            </div>
+            @if (InSession)
+            {
+                <button type="button" class="release" aria-label="@($"Release {ZoneNameService.ZoneNames[ZoneNumber]} from the listening session")" @onclick="() => Releasing = true">
+                    @(Power ? "" : "Off")
+                </button>
+            }
+            else
+            {
+                <div class="power-switch">
+                    <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="Power" CheckedChanged="TogglePower" />
+                </div>
+            }
             <div class="slider @(TouchActive ? "active" : "")">
                 <MudSlider 
                     Size="Size.Large" 
@@ -69,12 +92,15 @@
 
     //ui properties
     public bool Expanded { get; set; } = false;
+    private bool Releasing { get; set; } = false;
+    private bool InSession => Sessions.Contains(ZoneNumber);
     private bool IgnoreChanges = false;
     public string SelectedSourceName => SourceNames.SourceNames[SelectedSource - 1];
 
     protected override async Task OnInitializedAsync()
     {
         Amp.ZoneUpdated += ZoneUpdated;
+        Sessions.Changed += SessionChanged;
 
         var allStatus = await Storage.GetStatus();
         var zone = allStatus?.FirstOrDefault(z => z.ZoneNumber == ZoneNumber);
@@ -153,6 +179,20 @@
     public void Dispose()
     {
         Amp.ZoneUpdated -= ZoneUpdated;
+        Sessions.Changed -= SessionChanged;
+    }
+
+    private void SessionChanged()
+    {
+        if (!InSession)
+            Releasing = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Release()
+    {
+        Releasing = false;
+        Sessions.Release(ZoneNumber);
     }
 
     private void TogglePower(bool value)

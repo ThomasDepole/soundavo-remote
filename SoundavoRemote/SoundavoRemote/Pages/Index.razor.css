@@ -11,8 +11,9 @@
 
 #Home .master-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
+  margin-top: 10px;
   margin-bottom: 6px;
 }
 #Home .content {

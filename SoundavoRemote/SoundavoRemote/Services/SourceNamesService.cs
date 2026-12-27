@@ -61,6 +61,19 @@ namespace SoundavoRemote.Services
             }
         }
 
+        /// <summary>The source every zone is on, or null when they differ.</summary>
+        public static int? CommonSource(IReadOnlyCollection<ZoneStatus> zones)
+        {
+            var sources = zones.Select(z => z.SelectedSource).Distinct().ToList();
+            return sources.Count == 1 ? sources[0] : null;
+        }
+
+        public string Describe(int? source) => source is int number ? SourceNames[number - 1] : "Mixed sources";
+
+        /// <summary>What a zone is doing, e.g. "Radio · 40%" or "Off".</summary>
+        public string Describe(ZoneStatus zone) =>
+            zone.PowerOn ? $"{Describe(zone.SelectedSource)} · {zone.VolumnPercent}%" : "Off";
+
         public async Task UpdateSourceName(int sourceNumber, string name)
         {
             if (sourceNumber >= 1 && sourceNumber <= 6 && !string.IsNullOrWhiteSpace(name))

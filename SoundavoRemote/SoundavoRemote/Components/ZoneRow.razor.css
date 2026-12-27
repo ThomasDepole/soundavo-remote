@@ -1,0 +1,62 @@
+.zone-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background-color: #434a55;
+  color: white;
+}
+.zone-row.selected {
+  background-color: #1c5f62;
+}
+.zone-row.out-of-sync {
+  background-color: #ffd23f;
+  color: #241b00;
+}
+
+button {
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.6;
+}
+
+.pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  text-align: left;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: bold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn-on {
+  height: 46px;
+  padding: 0 14px 0 0;
+  font-size: 14px;
+  font-weight: bold;
+  text-decoration: underline;
+}

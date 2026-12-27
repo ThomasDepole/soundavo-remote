@@ -62,6 +62,15 @@ namespace SoundavoRemote.Services
             }
         }
 
+        /// <summary>A short label for several zones, e.g. "Patio + Garage" or "Patio + 2 more".</summary>
+        public string Describe(IReadOnlyList<int> zones) => zones.Count switch
+        {
+            0 => "No zones",
+            1 => ZoneNames[zones[0]],
+            2 => $"{ZoneNames[zones[0]]} + {ZoneNames[zones[1]]}",
+            _ => $"{ZoneNames[zones[0]]} + {zones.Count - 1} more"
+        };
+
         public async Task UpdateZoneName(int zoneNumber, string name)
         {
             if (zoneNumber >= 1 && zoneNumber <= 6 && !string.IsNullOrWhiteSpace(name))

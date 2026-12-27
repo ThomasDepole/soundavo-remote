@@ -9,6 +9,14 @@
         min-height: 135px;
     }
 
+    .master-header {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        margin-top: 10px;
+        margin-bottom: 6px;
+    }
+
     .content {
         overflow-y: scroll;
         overflow-x: hidden;

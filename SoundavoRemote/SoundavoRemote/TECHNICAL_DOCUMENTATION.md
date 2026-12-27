@@ -54,7 +54,9 @@ These amplifiers use the same underlying firmware and command protocol, making t
 #### UI Components
 
 - **ZoneControl**: Individual zone control interface with power, volume, and source selection
-- **GroupedControl**: Master controls affecting multiple zones
+- **AllControl**: Controls every zone that is on; also where zones are picked for a listening session or a group
+- **SessionControl**: Controls the active listening session, in place of AllControl
+- **GroupControl**: Controls the zones of a saved group
 - **ZoneGainControl**: Sets a zone's gain (0 to +10 amp steps, added to the set volume and capped at 38)
 - **GainWizard**: Sets the gains by ear, then restores what was playing
 - **GainBar**: Shows the amp's real volume under a zone's volume slider

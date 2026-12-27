@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zone groups mock</title>
+<meta name="claude:search" content="Clickable phone mock-up of a whole-home audio remote. Pick zones from the All card to start a temporary listening session or create a lasting zone group, and use simulated wall keypads to push the session out of sync. Dark app screen in a phone frame beside light keypad plates. Also: multi-room amplifier app prototype.">
+<style>
+:root{color-scheme:dark;--card:#5c626b;--off:#3c434e;--teal:#2e8a8e;--sun:#ffb74d;--warn:#ffd23f;--go:#00c853}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0f3a3d;color:#fff;font:16px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.page{max-width:1000px;margin:auto;padding:24px 16px 48px;display:grid;grid-template-columns:390px minmax(0,1fr);gap:28px 40px;align-items:start}
+h1{font-size:32px;line-height:1.05;margin:8px 0 8px}
+h2{font-size:18px;margin:0 0 10px}
+.side p{margin:0 0 20px;max-width:56ch}
+.side ol{margin:0;padding-left:20px}.side li{margin-bottom:8px}
+
+/* phone */
+.phone{position:relative;height:800px;border-radius:44px;border:10px solid #0b0d10;background:linear-gradient(90deg,#222933 59%,#2b182b);overflow:hidden;box-shadow:0 24px 50px #0008}
+.home{height:100%;display:flex;flex-direction:column;padding:18px 16px 0}
+.scroll{overflow-y:auto;flex:1;padding-bottom:24px;scrollbar-width:none}
+.label{display:flex;justify-content:space-between;font-size:17px;margin:10px 4px 6px}
+.label small{font-size:13px;color:#7fe0a3}
+.card{position:relative;height:90px;border-radius:8px;background:var(--off);margin-bottom:10px;box-shadow:0 4px 9px #0006;flex:none}
+.card.on{background:var(--card)}
+.card.linked{background:var(--teal)}
+.card.draft{background:#1c5f62;box-shadow:inset 0 0 0 2px var(--sun)}
+.card.warn{background:var(--warn);color:#241b00}
+.card .info{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;height:54px;padding:11px 92px 0 20px;border-radius:8px}
+.card b{display:block;font-size:18px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sub{display:block;font-size:13px;color:#cfe9f2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.warn .sub{color:#241b00}
+.endb{position:absolute;right:12px;top:8px;height:44px;padding:0 14px;border-radius:8px;border:1px solid #fff9;background:#0b2f32;font-size:14px;font-weight:bold}
+.card.sess .info{padding-right:136px}.warn .endb{background:#241b00;border-color:#241b00;color:#fff}
+.stack{display:grid;gap:8px}.btn.plain{border-color:transparent;background:none}
+.card .state{position:absolute;right:20px;top:15px;font-size:15px}
+.card input{position:absolute;left:20px;right:20px;bottom:2px;width:calc(100% - 40px)}
+.card.locked>*{opacity:.42}
+.card.locked .info{height:100%;position:relative;z-index:1}
+.sw{position:absolute;right:12px;top:6px;width:60px;height:44px}
+.sw i{position:absolute;left:8px;right:8px;top:13px;height:18px;border-radius:9px;background:#0005}
+.sw i::after{content:"";position:absolute;top:-4px;left:-4px;width:26px;height:26px;border-radius:50%;background:#cfd4da;box-shadow:0 1px 4px #0008;transition:left .15s}
+.sw[aria-checked=true] i{background:#fff8}.sw[aria-checked=true] i::after{left:22px;background:#fff}
+input[type=range]{appearance:none;height:34px;background:none;margin:0;touch-action:none;--c:var(--sun)}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--p),#fff5 var(--p))}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c) var(--p),#fff5 var(--p))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:var(--c);border:0}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--c);border:0}
+.warn input[type=range]{--c:#241b00}
+
+/* sheet */
+.sheet{position:absolute;inset:0;z-index:5;background:#0a0d12f7;display:flex;flex-direction:column;padding:18px 16px 16px;overflow-y:auto;animation:down .22s ease-out}
+.sheet.bottom{justify-content:flex-end;animation-name:up}
+@keyframes down{from{transform:translateY(-40px);opacity:0}}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+.panel{border-radius:8px;background:#434a55}
+.panel .card{margin:0;box-shadow:none}
+.panel .card.draft{box-shadow:inset 0 0 0 2px var(--sun)}
+.ctl{padding:14px 20px 8px}
+.ctl div{display:flex;justify-content:space-between;font-size:15px}
+.ctl input{width:100%}
+.src input{--c:var(--go)}
+.below{position:relative;margin-top:12px}
+.zr{display:flex;align-items:center;margin-bottom:6px;border-radius:8px;background:#434a55}
+.zr.in{background:#1c5f62}.zr.bad{background:var(--warn);color:#241b00}
+.zr>button:first-child{flex:1;display:flex;align-items:center;gap:12px;height:46px;padding:0 14px}
+.zr .n{font-weight:bold;white-space:nowrap}
+.zr .s{margin-left:auto;font-size:13px;text-align:right;line-height:1.15}
+.box{flex:none;width:22px;height:22px;border-radius:5px;border:2px solid #fffb;display:grid;place-items:center}
+.in .box{background:#fff;color:#1c5f62;border-color:#fff}.bad .box{background:#241b00;color:var(--warn);border-color:#241b00}
+.box svg{width:16px}
+.mini{height:44px;padding:0 14px 0 4px;font-size:14px;font-weight:bold;text-decoration:underline}
+.cards{position:absolute;inset:0 0 auto;z-index:2;display:grid;gap:7px;background:#0a0d12;box-shadow:0 0 0 12px #0a0d12;min-height:100%;align-content:start}
+.cards div{height:46px;border-radius:8px;background:#434a55;display:flex;align-items:center;gap:14px;padding:0 18px;font-size:18px}
+.cards .active{background:var(--go);color:#08140c;font-weight:bold}
+.btn{display:block;width:100%;min-height:48px;padding:8px 14px;border-radius:8px;border:1px solid #fff8;background:#222933;font-weight:bold;text-align:center}
+.btn.pri{background:var(--sun);border-color:var(--sun);color:#412402}
+.row{display:flex;gap:8px;margin-top:10px}
+.note{margin:0 2px 8px;font-size:14px}
+.alert{background:var(--warn);color:#241b00;border-radius:8px;padding:12px 14px;margin-bottom:8px;font-size:15px}
+.alert .btn{margin-top:10px;background:#241b00;border-color:#241b00;color:#fff}
+.back{margin-top:auto;padding-top:14px}
+.dlg{position:absolute;inset:0;z-index:9;background:#0a0d12c0;display:grid;place-items:center;padding:24px}
+.dlg>div{background:#434a55;border-radius:12px;padding:20px;width:100%}
+.dlg h3{margin:0 0 6px;font-size:20px;line-height:1.2}.dlg p{margin:0 0 14px}
+.dlg input{width:100%;height:48px;border-radius:8px;border:1px solid #fff8;background:#222933;padding:0 14px;margin-bottom:4px}
+.toast{pointer-events:none;position:absolute;left:16px;right:16px;bottom:20px;z-index:10;background:#fff;color:#1b2027;border-radius:8px;padding:12px 16px;font-size:15px}
+
+/* keypads */
+.pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:12px}
+.pad{background:linear-gradient(#f4f4f1,#dcdcd6);color:#22262b;border-radius:10px;padding:10px 12px 12px;box-shadow:0 3px 8px #0005}
+.pad header{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:6px;white-space:nowrap}
+.pad header span{overflow:hidden;text-overflow:ellipsis}
+.pad div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pad button{height:44px;border-radius:6px;background:#fff;box-shadow:0 1px 2px #0006;text-align:center;font-size:14px;font-weight:bold}
+.pad button:active{transform:translateY(1px);box-shadow:none}
+.pad button:focus-visible{outline-color:#0f3a3d}
+.pad button:disabled{opacity:.4;cursor:default}
+.pad .lit{background:#0f6b6f;color:#fff}
+.tools{display:flex;gap:10px;margin-bottom:28px}.tools .btn{width:auto}
+@media(max-width:760px){
+ .page{grid-template-columns:minmax(0,1fr);padding:0 0 40px;gap:24px}
+ .phone{border:0;border-radius:0;height:100svh;min-height:680px;box-shadow:none}
+ .side{padding:0 16px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="phone" id="phone"></div>
+  <div class="side">
+    <h1>Zone groups mock</h1>
+    <p>The phone works. Zone names, sources and settings are samples, and nothing here talks to the amp.</p>
+    <h2>Wall keypads</h2>
+    <div class="pads" id="pads"></div>
+    <div class="tools"><button class="btn" id="alloff">All zones off</button><button class="btn" id="reset">Reset mock</button></div>
+    <h2>Things to try</h2>
+    <ol>
+      <li>Tap All, tick Patio and Garage, choose a source, then start a listening session. It takes over the top card.</li>
+      <li>Press Vol + on the Patio keypad. The session turns yellow. Tap it and match the zones.</li>
+      <li>Tap a dimmed zone to release it.</li>
+      <li>End the session and choose what happens to its zones.</li>
+      <li>Tap All, tick some zones and create a group. It stays on the home page and works like Master does today.</li>
+    </ol>
+  </div>
+</main>
+<script>
+{
+const SRC=['Radio','TV','Turntable','Streamer','Computer','Aux'];
+const fresh=()=>({
+  zones:[['Kitchen',1,16,1],['Living room',1,21,2],['Bedroom',0,10,1],['Patio',0,14,1],['Office',0,9,4],['Garage',0,12,1]]
+    .map(([name,on,vol,src],i)=>({id:i+1,name,on:!!on,vol,src,bal:0,tre:0,bas:0})),
+  groups:[{id:1,name:'Upstairs',members:[3,5]}],
+  session:null, // {ids,vol,src,out}: one at a time, shown in place of All
+  next:2,sheet:null,dlg:null,picks:[],draft:null
+});
+let S=fresh(),hold=null,drag=null,toastText='',toastTimer;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pct=v=>Math.round(v/38*100);
+const zone=id=>S.zones.find(z=>z.id===id),group=id=>S.groups.find(g=>g.id===id);
+const same=zs=>zs.every(z=>z.vol===zs[0].vol&&z.src===zs[0].src);
+const common=zs=>zs.length&&zs.every(z=>z.src===zs[0].src)?zs[0].src:null;
+const loudest=zs=>zs.reduce((a,b)=>b.vol>a.vol?b:a);
+const names=ids=>{const n=ids.map(i=>zone(i).name);return n.length<3?n.join(' + '):n[0]+' + '+(n.length-1)+' more'};
+const count=n=>n+(n===1?' zone':' zones');
+const inSession=id=>!!S.session?.ids.includes(id);
+// a group leaves zones that are in the session alone
+const live=g=>g.members.filter(i=>!inSession(i)).map(zone);
+const playing=()=>S.zones.filter(z=>z.on);
+const sessionOn=()=>S.session.ids.map(zone).filter(z=>z.on);
+
+function say(t){toastText=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toastText='';draw()},3200)}
+
+/* ---- rules ---- */
+function closeSession(text){
+  S.session=null;
+  if(S.sheet?.kind==='session')S.sheet=null;
+  if(S.dlg?.kind==='release'||S.dlg?.kind==='end')S.dlg=null;
+  say(text);
+}
+function settle(){
+  const s=S.session;
+  if(s){
+    const on=sessionOn();
+    if(!on.length)closeSession(s.ids.length?'All its zones are off, so the session ended.':'Session ended.');
+    else if(same(on)){s.vol=on[0].vol;s.src=on[0].src;s.out=false}
+    else s.out=true;
+  }
+  if(S.sheet?.kind==='all'){
+    if(!playing().length)S.draft??={vol:12,src:1};
+    else if(!S.picks.length)S.draft=null;
+  }
+}
+const drafting=()=>S.sheet?.kind==='all'&&!!S.draft;
+function view(zs){
+  const on=zs.filter(z=>z.on);
+  return{on:on.length>0,n:on.length,vol:on.length?loudest(on).vol:0,src:common(on)};
+}
+const allView=()=>drafting()?{...view(S.zones),...S.draft}:view(S.zones);
+function set(t,k,v){
+  const id=+t.slice(1);
+  if(t==='all'){if(drafting())S.draft[k]=v;else playing().forEach(z=>z[k]=v)}
+  else if(t==='s0'){S.session[k]=v;sessionOn().forEach(z=>z[k]=v)}
+  else if(t[0]==='g')live(group(id)).filter(z=>z.on).forEach(z=>z[k]=v);
+  else zone(id)[k]=v;
+}
+function join(id){const s=S.session;s.ids=[...s.ids,id].sort();Object.assign(zone(id),{on:true,vol:s.vol,src:s.src})}
+function leave(id){
+  const s=S.session,z=zone(id);s.ids=s.ids.filter(i=>i!==id);
+  say(z.name+' released.'+(z.on?' It keeps playing.':''));
+}
+
+const act={
+  sheet(kind,id){S.sheet={kind,id:+id};S.picks=[];S.draft=null},
+  close(){S.sheet=null;S.picks=[];S.draft=null},
+  power(t){
+    const id=+t.slice(1);
+    if(t==='all')S.zones.forEach(z=>z.on=false);
+    else if(t[0]==='g'){const zs=live(group(id)),on=!view(zs).on;zs.forEach(z=>z.on=on)}
+    else zone(id).on=!zone(id).on;
+  },
+  pick(id){
+    id=+id;
+    if(S.picks.includes(id))S.picks=S.picks.filter(i=>i!==id);
+    else{
+      const on=playing();
+      if(!S.draft)S.draft={vol:loudest(on).vol,src:common(on)??(zone(id).on?zone(id):loudest(on)).src};
+      S.picks=[...S.picks,id].sort();
+    }
+  },
+  start(){
+    S.session={ids:[],...S.draft,out:false};S.picks.forEach(join);
+    act.close();say('Listening session started');
+  },
+  create(){
+    const n=$('gname').value.trim();if(!n)return $('gname').focus();
+    S.groups.push({id:S.next++,name:n,members:[...S.picks]});
+    S.dlg=null;act.close();say(n+' created');
+  },
+  member(gid,id){
+    const g=group(+gid);id=+id;
+    if(!g.members.includes(id))g.members=[...g.members,id].sort();
+    else if(g.members.length===1)say('A group needs at least one zone.');
+    else g.members=g.members.filter(i=>i!==id);
+  },
+  seat(id){id=+id;inSession(id)?leave(id):join(id)},
+  wake(id){Object.assign(zone(+id),{on:true,vol:S.session.vol,src:S.session.src})},
+  match(){sessionOn().forEach(z=>{z.vol=S.session.vol;z.src=S.session.src});say('All zones match')},
+  end(off){
+    if(+off)S.session.ids.forEach(i=>zone(i).on=false);
+    closeSession(+off?'Session ended. Its zones are off.':'Session ended. Its zones keep playing.');
+  },
+  ask(kind,id){S.dlg={kind,id:+id}},
+  cancel(){S.dlg=null},
+  release(id){leave(+id);S.dlg=null},
+  remove(gid){S.groups=S.groups.filter(g=>g.id!==+gid);S.dlg=null;act.close();say('Group deleted')},
+  // wall keypads
+  kp(id){zone(+id).on=!zone(+id).on},
+  kv(id,d){const z=zone(+id);z.vol=Math.max(0,Math.min(38,z.vol+ +d))},
+  ks(id){const z=zone(+id);z.src=z.src%6+1}
+};
+
+/* ---- drawing ---- */
+const tick='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M3 8.5l3.4 3.4L13 4.8"/></svg>';
+const range=(id,data,v,min,max,label)=>`<input type="range" id="${id}" ${data} min="${min}" max="${max}" value="${v}" aria-label="${esc(label)}" style="--p:${(v-min)/(max-min)*100}%">`;
+const srcName=s=>s?SRC[s-1]:'Mixed sources';
+function card({t,title,sub,cls,v,open,sw,end,state,slider=true,inSheet}){
+  return`<div class="card ${cls||''}"><button class="info" ${open?`data-a="${open}"`:'tabindex="-1"'}><b>${esc(title)}</b><span class="sub">${esc(sub)}</span></button>`+
+   (end?`<button class="endb" data-a="ask end 0">End session</button>`:sw?`<button class="sw" role="switch" aria-checked="${v.on}" aria-label="${esc(title)} power" data-a="power ${t}"><i></i></button>`:`<span class="state">${state||''}</span>`)+
+   (slider?range(`v-${t}${inSheet?'-s':''}`,`data-vol="${t}"`,v.vol,0,38,title+' volume'):'<span></span>')+`</div>`;
+}
+function allCard(inSheet){
+  const v=allView();
+  if(inSheet&&S.picks.length)return card({t:'all',title:count(S.picks.length)+' selected',sub:`${names(S.picks)} · ${pct(v.vol)}%`,cls:'draft',v,inSheet});
+  return card({t:'all',title:'All',v,inSheet,cls:v.on?'on':'',open:inSheet?'':'sheet all 0',
+    sub:v.on?`${count(v.n)} on · ${srcName(v.src)}`:inSheet?'Everything is off':'Tap to pick zones',
+    sw:v.on,state:'Off',slider:v.on||inSheet});
+}
+function sCard(inSheet){
+  const s=S.session;
+  return card({t:'s0',title:'Listening session',sub:`${s.out?'Out of sync':SRC[s.src-1]} · ${names(s.ids)}`,v:s,inSheet,end:true,
+    cls:'sess '+(s.out?'warn':'linked'),open:inSheet?'':'sheet session 0'});
+}
+function gCard(g,inSheet){
+  const zs=live(g),v=view(zs),busy=g.members.length-zs.length,open=inSheet?'':`sheet group ${g.id}`;
+  if(!zs.length)return card({t:'g'+g.id,title:g.name,sub:'In the listening session',v,inSheet,cls:inSheet?'':'locked',open,slider:false});
+  const sub=(v.on?`${v.n} of ${g.members.length} on · ${srcName(v.src)}`:`${count(g.members.length)}, off`)+(busy?` · ${busy} in session`:'');
+  return card({t:'g'+g.id,title:g.name,sub,v,inSheet,cls:v.on?'on':'',open,sw:true,slider:v.on});
+}
+function zCard(z,inSheet){
+  if(inSession(z.id)&&!inSheet)return card({t:'z'+z.id,title:z.name,v:z,cls:'locked '+(z.on?'on':''),sub:`In session${z.on?' · '+SRC[z.src-1]:''}`,open:`ask release ${z.id}`,state:z.on?'':'Off'}).replace('<input','<input disabled');
+  return card({t:'z'+z.id,title:z.name,sub:SRC[z.src-1],v:z,inSheet,cls:z.on?'on':'',open:inSheet?'':`sheet zone ${z.id}`,sw:true});
+}
+const srcCtl=(t,s)=>{const v=hold?.src??s;return`<div class="ctl src"><div><span>Source</span><b>${v?SRC[v-1]:'Mixed'}</b></div>${range('src','data-src="'+t+'"',v||1,1,6,'Source')}</div>`};
+const srcCards=s=>hold?.down?`<div class="cards">${SRC.map((n,i)=>`<div class="${(hold.src??s)===i+1?'active':''}"><small>${i+1}</small>${n}</div>`).join('')}</div>`:'';
+const row=({id,on,bad,s,a,mini})=>`<div class="zr ${on?'in':''} ${bad?'bad':''}"><button role="checkbox" aria-checked="${!!on}" data-a="${a}"><span class="box">${on?tick:''}</span><span class="n">${esc(zone(id).name)}</span><span class="s">${esc(s)}</span></button>${mini||''}</div>`;
+const now=z=>z.on?`${SRC[z.src-1]} · ${pct(z.vol)}%`:'Off';
+
+function sheet(){
+  const k=S.sheet;if(!k)return'';
+  const top=(head,src,body)=>`<div class="sheet"><div class="panel">${head}${src?srcCtl(...src):''}</div><div class="below">${src?srcCards(src[1]):''}${body}</div><div class="back"><button class="btn" data-a="close">Back to zones</button></div></div>`;
+  if(k.kind==='zone'){
+    const z=zone(k.id),tone=v=>(v>0?'+':'')+v+' dB';
+    const c=(l,key,m,txt)=>`<div class="ctl"><div><span>${l}</span><b>${txt}</b></div>${range(key,`data-tone="${key}"`,z[key],-m,m,l)}</div>`;
+    return`<div class="sheet bottom"><div class="below" style="min-height:${hold?.down?320:0}px">${srcCards(z.src)}</div><button class="btn" style="margin:0 0 12px" data-a="close">Back to zones</button><div class="panel">${zCard(z,true)}${srcCtl('z'+z.id,z.src)}${c('Balance','bal',10,z.bal?(z.bal<0?'Left ':'Right ')+Math.abs(z.bal):'Center')}${c('Treble','tre',7,tone(z.tre))}${c('Bass','bas',7,tone(z.bas))}</div></div>`;
+  }
+  if(k.kind==='all'){
+    const n=S.picks.length;
+    return top(allCard(true),['all',allView().src],`<p class="note">${n?'The sliders now set up a session. Nothing plays until you start it.':'Pick zones for a listening session or a new group.'}</p>
+     ${S.zones.map(z=>row({id:z.id,on:S.picks.includes(z.id),a:'pick '+z.id,s:now(z)})).join('')}
+     ${n?`<button class="btn pri" data-a="start">Start listening session</button><button class="btn" style="margin-top:8px" data-a="ask create 0">Create group</button>`:''}`);
+  }
+  if(k.kind==='session'){
+    const s=S.session;
+    return top(sCard(true),['s0',s.src],(s.out?`<div class="alert">A zone was changed outside this session.<button class="btn" data-a="match">Match zones to ${SRC[s.src-1]}, ${pct(s.vol)}%</button></div>`:'<p class="note">Untick a zone to release it. Tick one to add it.</p>')+
+      S.zones.map(z=>{const on=inSession(z.id);return row({id:z.id,on,bad:on&&z.on&&s.out&&(z.vol!==s.vol||z.src!==s.src),s:now(z),a:'seat '+z.id,mini:on&&!z.on?`<button class="mini" data-a="wake ${z.id}">Turn on</button>`:''})}).join(''));
+  }
+  const g=group(k.id),v=view(live(g));
+  return top(gCard(g,true),v.on?['g'+g.id,v.src]:null,`<p class="note">Zones in this group.</p>
+   ${S.zones.map(z=>row({id:z.id,on:g.members.includes(z.id),a:`member ${g.id} ${z.id}`,s:(inSession(z.id)?'In session · ':'')+now(z)})).join('')}
+   <button class="btn" data-a="ask remove ${g.id}">Delete group</button>`);
+}
+function dialog(){
+  const d=S.dlg;if(!d)return'';
+  const wrap=(h,p,btns)=>`<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(h)}"><div><h3>${esc(h)}</h3>${p}${btns}</div></div>`;
+  const two=(no,yes,a)=>`<div class="row"><button class="btn" data-a="cancel">${no}</button><button class="btn pri" data-a="${a}">${yes}</button></div>`;
+  if(d.kind==='release'){const z=zone(d.id);return wrap(`Release ${z.name}?`,`<p>The listening session is controlling this zone. ${z.on?'It keeps playing':'It stays off'}, and you can control it on its own.</p>`,two('Keep in session','Release zone','release '+z.id))}
+  if(d.kind==='end')return wrap('End session?',`<p>${esc(names(S.session.ids))} can turn off now or keep playing on ${S.session.ids.length>1?'their':'its'} own.</p>`,
+    `<div class="stack"><button class="btn pri" data-a="end 1">Turn zones off</button><button class="btn" data-a="end 0">Leave zones playing</button><button class="btn plain" data-a="cancel">Cancel</button></div>`);
+  if(d.kind==='create')return wrap('Create group',`<p>${esc(S.picks.map(i=>zone(i).name).join(', '))}</p><input id="gname" type="text" maxlength="24" placeholder="Outside" aria-label="Group name">`,two('Cancel','Create','create'));
+  return wrap(`Delete ${group(d.id).name}?`,'<p>The zones keep their current settings.</p>',two('Cancel','Delete','remove '+d.id));
+}
+// updates the page in place, so a slider being dragged isn't replaced
+function morph(a,b){
+  const x=[...a.childNodes],y=[...b.childNodes];
+  y.forEach((n,i)=>{
+    const o=x[i];
+    if(!o)return a.append(n);
+    if(o.nodeType!==n.nodeType||o.nodeName!==n.nodeName||(o.id||'')!==(n.id||''))return o.replaceWith(n);
+    if(n.nodeType===3){if(o.data!==n.data)o.data=n.data;return}
+    for(const t of [...o.attributes])if(!n.hasAttribute(t.name))o.removeAttribute(t.name);
+    for(const t of n.attributes)if(o.getAttribute(t.name)!==t.value)o.setAttribute(t.name,t.value);
+    if(o.type==='range'&&o!==drag)o.value=n.getAttribute('value');
+    morph(o,n);
+  });
+  x.slice(y.length).forEach(n=>n.remove());
+}
+function put(el,html){const t=document.createElement('div');t.innerHTML=html;morph(el,t)}
+function draw(){
+  settle();
+  put($('phone'),`<div class="home" ${S.sheet||S.dlg?'inert':''}><div class="label"><span></span><small>Connected</small></div>${S.session?sCard():allCard()}<div class="scroll">${S.groups.length?`<div class="label">Groups</div>${S.groups.map(g=>gCard(g)).join('')}`:'<i hidden></i><i hidden></i>'}<div class="label">Zones</div>${S.zones.map(z=>zCard(z)).join('')}</div></div><section ${S.dlg?'inert':''}>${sheet()}</section><section>${dialog()}</section><section role="status">${toastText?`<div class="toast">${esc(toastText)}</div>`:''}</section>`);
+  put($('pads'),S.zones.map(z=>`<div class="pad"><header><b>${z.name}</b><span>${now(z)}</span></header><div><button class="${z.on?'lit':''}" data-a="kp ${z.id}" aria-label="${z.name} keypad power">${z.on?'On':'Off'}</button><button ${z.on?'':'disabled'} data-a="kv ${z.id} -2" aria-label="${z.name} keypad volume down">Vol −</button><button ${z.on?'':'disabled'} data-a="kv ${z.id} 2" aria-label="${z.name} keypad volume up">Vol +</button><button ${z.on?'':'disabled'} data-a="ks ${z.id}" aria-label="${z.name} keypad source">Src</button></div></div>`).join(''));
+}
+
+/* ---- input ---- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const[f,...args]=b.dataset.a.split(' ');act[f](...args);draw();
+  if(f==='ask')$('gname')?.focus();
+});
+document.addEventListener('pointerdown',e=>{
+  if(e.target.type!=='range')return;
+  drag=e.target;
+  if(drag.dataset.src){hold={down:true,src:null};draw()}
+});
+document.addEventListener('input',e=>{
+  const el=e.target,d=el.dataset;if(el.type!=='range')return;
+  if(d.vol)set(d.vol,'vol',+el.value);
+  else if(d.tone)zone(S.sheet.id)[d.tone]=+el.value;
+  else if(d.src)hold={down:hold?.down,src:+el.value};
+  draw();
+});
+// the source is sent once, on release, as in the app today
+const release=e=>{
+  const el=drag||e.target,t=el?.dataset?.src;
+  if(!drag&&!hold)return;
+  if(t&&hold?.src)set(t,'src',hold.src);
+  hold=null;drag=null;draw();
+};
+for(const n of ['pointerup','pointercancel','change'])document.addEventListener(n,release);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(S.dlg)S.dlg=null;else act.close();draw()}
+  if(e.key==='Enter'&&e.target.id==='gname'){act.create();draw()}
+});
+$('alloff').onclick=()=>{S.zones.forEach(z=>z.on=false);draw()};
+$('reset').onclick=()=>{S=fresh();toastText='';draw()};
+
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+const boot=d=>{if(d?.zones&&"session" in d)S=d;draw()};
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+}
+</script>
+</body>
+</html>

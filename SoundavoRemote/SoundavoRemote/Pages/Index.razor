@@ -6,17 +6,15 @@
 @inject AppContextService Context
 @inject NavigationManager Nav
 @inject GainWizardService Wizard
+@inject ListeningSessionService Sessions
 
 <div id="Home" class="wrapper">
     <div class="master">
         <div class="master-header">
-            <div class="zonesLabel">
-                Groups
-            </div>
             <ConnectionStatus State="@Amp.ConnectionState" />
         </div>
 
-        <GroupedControl />
+        <TopControl />
 
         @if (Wizard.NeedsRestore && Amp.ConnectionState == ConnectionState.Connected)
         {
@@ -31,6 +29,18 @@
     </div>
 
     <div class="content">
+        @if (Context.Current.Groups.Count > 0)
+        {
+            <div class="zonesLabel">
+                Groups
+            </div>
+
+            @foreach (var group in Context.Current.Groups)
+            {
+                <GroupControl @key="group.Id" Group="group" />
+            }
+        }
+
         <div class="zonesLabel">
             Zones
         </div>
@@ -59,6 +69,10 @@
 @code{
     protected override async Task OnInitializedAsync()
     {
+        //before the first await, so leaving the page early still unsubscribes
+        Context.ContextUpdated += OnContextUpdated;
+        Amp.ConnectionStateChanged += OnConnectionStateChanged;
+
         await Context.WaitForInitialization();
 
         if(Context.Current.AmpIP == null)
@@ -68,16 +82,19 @@
         }
 
         await Wizard.LoadInterrupted();
+        await Sessions.Load();
 
-        Amp.ConnectionStateChanged += OnConnectionStateChanged;
         Amp.SetAddress(Context.Current.AmpIP, 8080);
         Amp.Start();
     }
+
+    private void OnContextUpdated(object? sender, Services.AppContext context) => InvokeAsync(StateHasChanged);
 
     private void OnConnectionStateChanged(object? sender, ConnectionState state) => InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
+        Context.ContextUpdated -= OnContextUpdated;
         Amp.ConnectionStateChanged -= OnConnectionStateChanged;
     }
 }

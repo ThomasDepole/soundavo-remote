@@ -16,6 +16,8 @@ namespace SoundavoRemote.Services
     {
         private const int PollIntervalMs = 1000;
         private const int ConnectTimeoutMs = 2000;
+        private const int ConfirmIntervalMs = 300;
+        private const int MaxSends = 6;
 
         //owned by the worker loop; nothing else should touch the sockets
         private TcpPortConnection[]? _conns;
@@ -27,6 +29,8 @@ namespace SoundavoRemote.Services
         private CancellationTokenSource? _cts;
         private Task _worker = Task.CompletedTask;
         private int _revision; //bumped on every request so an older poll result can't undo it
+        //sent, but not yet seen in a status reply; only the worker loop uses it
+        private readonly List<SentCommand> _unconfirmed = new();
         private volatile bool _publishAll;
         private bool _seeded;
         private readonly StorageService _storage;
@@ -125,7 +129,7 @@ namespace SoundavoRemote.Services
                 foreach (var command in commands)
                 {
                     //remove existing commands matching this
-                    QueuedCommands.RemoveAll(c => c.Action == command.Action && c.ZoneNumber == command.ZoneNumber);
+                    QueuedCommands.RemoveAll(c => SameSetting(c, command));
                     QueuedCommands.Add(command);
                 }
                 if (_wake.CurrentCount == 0)
@@ -185,7 +189,14 @@ namespace SoundavoRemote.Services
             _seeded = true;
             var stored = await _storage.GetStatus();
             if (stored?.Count >= 6)
+            {
                 ZoneStatusCache.SetStatuses(stored);
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    foreach (var zone in ZoneStatusCache.ZoneStatuses)
+                        ZoneUpdated?.Invoke(this, zone);
+                });
+            }
         }
 
         private async Task RunAsync(CancellationToken token)
@@ -204,6 +215,7 @@ namespace SoundavoRemote.Services
                         var revision = Volatile.Read(ref _revision);
                         SendQueuedCommands(token);
                         var statuses = ReadStatus();
+                        ConfirmCommands(statuses);
                         failures = 0;
                         Publish(statuses, revision, token);
                     }
@@ -218,6 +230,7 @@ namespace SoundavoRemote.Services
 
                         lock (_lock)
                             QueuedCommands.Clear();
+                        _unconfirmed.Clear();
                         MainThread.BeginInvokeOnMainThread(() =>
                         {
                             if (!token.IsCancellationRequested)
@@ -225,7 +238,7 @@ namespace SoundavoRemote.Services
                         });
                     }
 
-                    await _wake.WaitAsync(PollIntervalMs, token);
+                    await _wake.WaitAsync(_unconfirmed.Count > 0 ? ConfirmIntervalMs : PollIntervalMs, token);
                 }
             }
             catch (OperationCanceledException)
@@ -234,6 +247,10 @@ namespace SoundavoRemote.Services
             }
             finally
             {
+                //a command waiting to be sent again must not go out when the app is opened later
+                lock (_lock)
+                    QueuedCommands.Clear();
+                _unconfirmed.Clear();
                 CloseConnections();
             }
         }
@@ -272,6 +289,11 @@ namespace SoundavoRemote.Services
                     QueuedCommands.RemoveAt(0);
                 }
 
+                //noted before sending, so it is sent again if the connection drops here
+                var sends = _unconfirmed.FirstOrDefault(s => s.Command == cmd)?.Sends ?? 0;
+                _unconfirmed.RemoveAll(s => SameSetting(s.Command, cmd));
+                _unconfirmed.Add(new SentCommand(cmd, sends + 1));
+
                 switch (cmd.Action)
                 {
                     case AmpCommandAction.PowerOn:
@@ -302,6 +324,91 @@ namespace SoundavoRemote.Services
             }
         }
 
+        private static bool SameSetting(AmpCommand a, AmpCommand b)
+        {
+            static AmpCommandAction Setting(AmpCommandAction action) => action switch
+            {
+                AmpCommandAction.PowerOff => AmpCommandAction.PowerOn,
+                AmpCommandAction.OutputVolume => AmpCommandAction.Volumn,
+                _ => action
+            };
+            return a.ZoneNumber == b.ZoneNumber && Setting(a.Action) == Setting(b.Action);
+        }
+
+        //The amp can miss a command, or take a moment to report it (turning a zone on above all). Until a
+        //reply shows it, send it again and keep the requested value, so the old one doesn't flash back.
+        //After MaxSends the amp's own value wins.
+        private void ConfirmCommands(List<ZoneStatus> statuses)
+        {
+            foreach (var sent in _unconfirmed.ToList())
+            {
+                var zone = statuses.FirstOrDefault(z => z.ZoneNumber == sent.Command.ZoneNumber);
+                if (zone == null || Applied(sent.Command, zone) || sent.Sends >= MaxSends)
+                {
+                    _unconfirmed.Remove(sent);
+                    continue;
+                }
+
+                Debug.WriteLine($"Amp hasn't applied {sent.Command.Action} for zone {zone.ZoneNumber} (sent {sent.Sends}x)");
+                lock (_lock)
+                {
+                    //a newer request for the same setting replaces this one
+                    if (QueuedCommands.Any(c => SameSetting(c, sent.Command)))
+                        _unconfirmed.Remove(sent);
+                    else
+                        QueuedCommands.Add(sent.Command);
+                }
+                ApplyTo(zone, sent.Command);
+            }
+        }
+
+        private int OutputOf(AmpCommand cmd) => cmd.Action == AmpCommandAction.OutputVolume
+            ? cmd.Value
+            : VolumeUtils.ApplyGain(VolumeUtils.PercentToVolume(cmd.Value), _context.GetZoneGain(cmd.ZoneNumber));
+
+        private bool Applied(AmpCommand cmd, ZoneStatus zone) => cmd.Action switch
+        {
+            AmpCommandAction.PowerOn => zone.PowerOn,
+            AmpCommandAction.PowerOff => !zone.PowerOn,
+            AmpCommandAction.Volumn or AmpCommandAction.OutputVolume => zone.Volume == OutputOf(cmd),
+            AmpCommandAction.Source => zone.SelectedSource == cmd.Value,
+            AmpCommandAction.Bass => zone.Bass == cmd.Value,
+            AmpCommandAction.Treble => zone.Treble == cmd.Value,
+            //not known to be reported by every amp, see SERIAL_PROTOCOL_REFERENCE.md
+            _ => true
+        };
+
+        private void ApplyTo(ZoneStatus zone, AmpCommand cmd)
+        {
+            switch (cmd.Action)
+            {
+                case AmpCommandAction.PowerOn:
+                    zone.PowerOn = true;
+                    break;
+                case AmpCommandAction.PowerOff:
+                    zone.PowerOn = false;
+                    break;
+                case AmpCommandAction.Volumn:
+                case AmpCommandAction.OutputVolume:
+                    zone.Volume = OutputOf(cmd);
+                    break;
+                case AmpCommandAction.Source:
+                    zone.SelectedSource = cmd.Value;
+                    break;
+                case AmpCommandAction.Bass:
+                    zone.Bass = cmd.Value;
+                    break;
+                case AmpCommandAction.Treble:
+                    zone.Treble = cmd.Value;
+                    break;
+            }
+        }
+
+        //lines from two replies can run together, so only accept a complete one
+        private static readonly System.Text.RegularExpressions.Regex StatusLine = new(@"^>1[1-6]\d{20}$");
+
+        private sealed record SentCommand(AmpCommand Command, int Sends);
+
         private List<ZoneStatus> ReadStatus()
         {
             var result = new List<ZoneStatus>();
@@ -311,14 +418,18 @@ namespace SoundavoRemote.Services
                 var lines = conn.WriteData("?10", 6)
                     .Split('\n')
                     .Select(line => line.Trim())
-                    .Where(line => line.StartsWith(">") && line.Length >= 23)
+                    .Where(line => StatusLine.IsMatch(line))
+                    .Select(line => new ZoneStatus(line))
+                    .GroupBy(zone => zone.ZoneNumber)
+                    .Select(zone => zone.Last())
+                    .OrderBy(zone => zone.ZoneNumber)
                     .ToList();
 
                 //a dead socket shows up here as a short or empty reply
                 if (lines.Count < 6)
                     throw new IOException($"Incomplete status reply ({lines.Count} of 6 zones).");
 
-                result.AddRange(lines.Take(6).Select(line => new ZoneStatus(line)));
+                result.AddRange(lines);
             }
 
             //TODO: Clean this up later, but some quick-and-dirty to clean-up zone names...

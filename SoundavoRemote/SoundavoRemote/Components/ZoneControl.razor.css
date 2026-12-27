@@ -81,3 +81,29 @@
   width: 100%;
   padding: 0 10px;
 }
+.zone-control.in-session .background {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 2px dashed #5fc4c8;
+  border-radius: 8px;
+}
+.zone-control.in-session .zone-name {
+  opacity: 0.5;
+}
+.zone-control.in-session .zone-source {
+  color: #8fd9dc;
+}
+.zone-control.in-session .slider {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.zone-control .release {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 14px 20px;
+  border: 0;
+  background-color: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  display: flex;
+  justify-content: flex-end;
+}

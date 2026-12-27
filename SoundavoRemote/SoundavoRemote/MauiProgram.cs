@@ -17,7 +17,7 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 			});
 
-        builder.Services.AddMudServices();
+        builder.Services.AddMudServices(config => config.SnackbarConfiguration.PositionClass = MudBlazor.Defaults.Classes.Position.BottomCenter);
 		builder.Services.AddSingleton<SourceNamesService>();
         builder.Services.AddSingleton<IAmplifierControlService, GenericAmplifierControlService>();
         //builder.Services.AddSingleton<IAmplifierControlService, MockedAmpControlService>();
@@ -28,6 +28,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<BackButtonService>();
 		builder.Services.AddSingleton<AppContextService>();
 		builder.Services.AddSingleton<GainWizardService>();
+		builder.Services.AddSingleton<ListeningSessionService>();
 
         builder.Services.AddMauiBlazorWebView();
 		#if DEBUG

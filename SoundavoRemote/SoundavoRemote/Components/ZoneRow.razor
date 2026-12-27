@@ -1,0 +1,24 @@
+@inject ZoneNameService ZoneNameService
+
+<div class="zone-row @(Selected ? "selected" : "") @(OutOfSync ? "out-of-sync" : "")">
+    <button type="button" class="pick" role="checkbox" aria-checked="@(Selected ? "true" : "false")" disabled="@Disabled" @onclick="OnToggle">
+        <MudIcon Icon="@(Selected ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)" />
+        <span class="name">@ZoneNameService.ZoneNames[ZoneNumber]</span>
+        <span class="detail">@Detail</span>
+    </button>
+    @if (OnTurnOn.HasDelegate)
+    {
+        <button type="button" class="turn-on" disabled="@Disabled" @onclick="OnTurnOn">Turn on</button>
+    }
+</div>
+
+@code {
+    [Parameter] public int ZoneNumber { get; set; }
+    [Parameter] public string Detail { get; set; } = string.Empty;
+    [Parameter] public bool Selected { get; set; }
+    [Parameter] public bool OutOfSync { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnToggle { get; set; }
+    /// <summary>Shows a "Turn on" button when set.</summary>
+    [Parameter] public EventCallback OnTurnOn { get; set; }
+}

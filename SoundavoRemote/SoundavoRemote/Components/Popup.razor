@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject BackButtonService BackButton
+
+<div class="popup" role="dialog" aria-modal="true" aria-label="@Title">
+    <div class="box">
+        <h3>@Title</h3>
+        @ChildContent
+        <div class="actions @(Stacked ? "stacked" : "")">@Actions</div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Buttons. Give the main one the class "main".</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public bool Stacked { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Action? _handler;
+    private Action? _previous;
+
+    protected override void OnInitialized()
+    {
+        _previous = BackButton.Handler;
+        BackButton.Handler = _handler = () => InvokeAsync(() => OnCancel.InvokeAsync());
+    }
+
+    public void Dispose()
+    {
+        //a sheet underneath may have closed first and cleared the handler
+        if (BackButton.Handler == _handler)
+            BackButton.Handler = _previous;
+    }
+}

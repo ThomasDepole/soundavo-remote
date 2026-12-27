@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject ListeningSessionService Sessions
+@inject ISnackbar Snackbar
+
+@* While a listening session is active it takes the place of All *@
+@if (Sessions.Current != null)
+{
+    <SessionControl />
+}
+else
+{
+    <AllControl />
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Sessions.Changed += OnChanged;
+        Sessions.Ended += OnEnded;
+    }
+
+    public void Dispose()
+    {
+        Sessions.Changed -= OnChanged;
+        Sessions.Ended -= OnEnded;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnEnded(string message) => InvokeAsync(() => Snackbar.Add(message));
+}

@@ -2,53 +2,79 @@
 @inject SourceNamesService SourceNames
 @inject BackButtonService BackButton
 
-<div class="control-sheet">
+<div class="control-sheet @(Body != null ? "top" : "")">
     <div class="scrim @(Holding ? "holding" : "")" @onclick="OnClose"></div>
 
-    <div class="source-area">
-        @if (Holding)
-        {
-            <ul class="source-cards">
-                @for (var i = 1; i <= SourceNames.SourceNames.Count; i++)
-                {
-                    <li class="@(i == ShownSource ? "active" : "")">
-                        <span class="number">@i</span>
-                        <span class="name">@SourceNames.SourceNames[i - 1]</span>
-                        @if (i == ShownSource)
-                        {
-                            <MudIcon Icon="@Icons.Material.Filled.Check" />
-                        }
-                    </li>
-                }
-            </ul>
-        }
-    </div>
+    @if (Body == null)
+    {
+        <div class="source-area">@SourceCards</div>
+    }
 
     <div class="sheet">
-        <button type="button" class="back" @onclick="OnClose">
-            <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" />
-            Back to zones
-        </button>
+        @if (Body == null)
+        {
+            @BackToZones
+        }
         <div class="panel">
             @Header
-            <div class="controls">
-                <div class="source-slider"
-                     @onpointerdown="StartHold"
-                     @onpointerup="Release"
-                     @onpointercancel="Release"
-                     @onchange="Release">
-                    <SheetSlider Label="Source" ValueText="@ShownSourceName" Color="Color.Success" TickMarks="true"
-                                 Min="1" Max="6" Value="SliderValue" ValueChanged="PreviewSource" />
+            @if (ShowSource)
+            {
+                <div class="controls">
+                    <div class="source-slider"
+                         @onpointerdown="StartHold"
+                         @onpointerup="Release"
+                         @onpointercancel="Release"
+                         @onchange="Release">
+                        <SheetSlider Label="Source" ValueText="@ShownSourceName" Color="Color.Success" TickMarks="true"
+                                     Min="1" Max="6" Value="SliderValue" ValueChanged="PreviewSource" />
+                    </div>
+                    @ChildContent
                 </div>
-                @ChildContent
-            </div>
+            }
         </div>
+        @if (Body != null)
+        {
+            <div class="body">
+                @SourceCards
+                @Body
+            </div>
+            @BackToZones
+        }
     </div>
 </div>
 
 @code {
+    private RenderFragment SourceCards =>
+        @<text>
+            @if (Holding)
+            {
+                <ul class="source-cards">
+                    @for (var i = 1; i <= SourceNames.SourceNames.Count; i++)
+                    {
+                        <li class="@(i == ShownSource ? "active" : "")">
+                            <span class="number">@i</span>
+                            <span class="name">@SourceNames.SourceNames[i - 1]</span>
+                            @if (i == ShownSource)
+                            {
+                                <MudIcon Icon="@Icons.Material.Filled.Check" />
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </text>;
+
+    private RenderFragment BackToZones =>
+        @<button type="button" class="back" @onclick="OnClose">
+            <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" />
+            Back to zones
+        </button>;
+
     [Parameter] public RenderFragment? Header { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Shown below the controls, e.g. a list of zones. The sheet then sits at the top of the screen.</summary>
+    [Parameter] public RenderFragment? Body { get; set; }
+    [Parameter] public bool ShowSource { get; set; } = true;
     /// <summary>Null when the zones in a group are on different sources.</summary>
     [Parameter] public int? SelectedSource { get; set; }
     /// <summary>Raised once, when the slider is released on a different source.</summary>
@@ -65,6 +91,16 @@
     protected override void OnInitialized()
     {
         BackButton.Handler = () => InvokeAsync(() => OnClose.InvokeAsync());
+    }
+
+    protected override void OnParametersSet()
+    {
+        //the slider can go away while it is held, and then never reports the release
+        if (!ShowSource)
+        {
+            Holding = false;
+            Preview = null;
+        }
     }
 
     public void Dispose()

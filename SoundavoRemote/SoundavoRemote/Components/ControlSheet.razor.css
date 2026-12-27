@@ -111,6 +111,84 @@
   touch-action: none;
 }
 
+/* All, groups and the listening session: controls at the top with their zones below */
+.top .scrim, .top .scrim.holding {
+  background-color: rgba(10, 13, 18, 0.96);
+}
+.top .sheet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 16px;
+  animation-name: sheet-drop;
+}
+.top .panel {
+  flex-shrink: 0;
+}
+.top .back {
+  flex-shrink: 0;
+  margin: auto 0 0;
+}
+
+.body {
+  position: relative;
+  flex-shrink: 0;
+  padding: 12px 0;
+}
+.body .source-cards {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: auto;
+  padding: 12px 0;
+  background-color: #0a0d12;
+}
+.body ::deep .note {
+  margin: 0 2px 8px;
+  color: white;
+  font-size: 14px;
+}
+.body ::deep .wide {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 8px;
+  background-color: #222933;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+}
+.body ::deep .wide.main {
+  border-color: #ffb74d;
+  background-color: #ffb74d;
+  color: #412402;
+}
+.body ::deep .wide:disabled {
+  opacity: 0.5;
+}
+.body ::deep .alert {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #ffd23f;
+  color: #241b00;
+  font-size: 15px;
+}
+.body ::deep .alert .wide {
+  border-color: #241b00;
+  background-color: #241b00;
+}
+
+@keyframes sheet-drop {
+  from {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+
 @keyframes sheet-fade {
   from {
     opacity: 0;

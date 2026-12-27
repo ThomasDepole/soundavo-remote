@@ -1,0 +1,99 @@
+@implements IDisposable
+@inject IAmplifierControlService Amp
+@inject ListeningSessionService Sessions
+@inject SourceNamesService SourceNames
+@inject ZoneNameService ZoneNameService
+
+@if (Session != null)
+{
+    @Card(false)
+
+    @if (Expanded)
+    {
+        <ControlSheet Header="Card(true)" SelectedSource="Session.Source" SourceSelected="Sessions.SetSource" OnClose="() => Expanded = false">
+            <Body>
+                @if (Session.OutOfSync)
+                {
+                    <div class="alert" role="status">
+                        A zone was changed outside this session.
+                        <button type="button" class="wide" disabled="@(!Connected)" @onclick="Sessions.Match">
+                            Match zones to @SourceNames.Describe(Session.Source), @(Volume)%
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <p class="note">Untick a zone to release it. Tick one to add it.</p>
+                }
+                @foreach (var zone in Amp.GetStatus())
+                {
+                    var number = zone.ZoneNumber;
+                    var inSession = Sessions.Contains(number);
+                    <ZoneRow @key="number" ZoneNumber="number" Detail="@SourceNames.Describe(zone)" Selected="inSession" Disabled="!Connected"
+                             OutOfSync="Session.OutOfSync && inSession && zone.PowerOn && !Sessions.Matches(zone)"
+                             OnToggle="() => Toggle(number)"
+                             OnTurnOn="@(inSession && !zone.PowerOn ? EventCallback.Factory.Create(this, () => Sessions.Add(number)) : default)" />
+                }
+            </Body>
+        </ControlSheet>
+    }
+
+    @if (Ending)
+    {
+        <Popup Title="End session?" Stacked="true" OnCancel="() => Ending = false">
+            <ChildContent>
+                <p>@ZoneNameService.Describe(Session.Zones) can turn off now or keep playing.</p>
+            </ChildContent>
+            <Actions>
+                <button type="button" class="main" disabled="@(!Connected)" @onclick="() => Sessions.End(true)">Turn zones off</button>
+                <button type="button" @onclick="() => Sessions.End(false)">Leave zones playing</button>
+                <button type="button" @onclick="() => Ending = false">Cancel</button>
+            </Actions>
+        </Popup>
+    }
+}
+
+@code {
+    private RenderFragment Card(bool inSheet) =>
+        @<ControlCard Name="Listening session" Detail="@Detail" CssClass="@($"session {(Session!.OutOfSync ? "out-of-sync" : "")}")"
+                      InSheet="inSheet" OnOpen="() => Expanded = true"
+                      SliderColor="@(Session.OutOfSync ? Color.Dark : Color.Warning)" Volume="Volume" VolumeChanged="Sessions.SetVolume">
+            <Action>
+                <button type="button" @onclick="() => Ending = true">End session</button>
+            </Action>
+        </ControlCard>;
+
+    private bool Expanded { get; set; }
+    private bool Ending { get; set; }
+
+    private ListeningSession? Session => Sessions.Current;
+    private bool Connected => Amp.ConnectionState == ConnectionState.Connected;
+    private int Volume => VolumeUtils.VolumeToPercent(Session!.Volume);
+    private string Detail => $"{(Session!.OutOfSync ? "Out of sync" : SourceNames.Describe(Session.Source))} · {ZoneNameService.Describe(Session.Zones)}";
+
+    protected override void OnInitialized()
+    {
+        Sessions.Changed += OnChanged;
+        Amp.ZoneUpdated += OnZoneUpdated;
+        Amp.ConnectionStateChanged += OnConnectionStateChanged;
+    }
+
+    public void Dispose()
+    {
+        Sessions.Changed -= OnChanged;
+        Amp.ZoneUpdated -= OnZoneUpdated;
+        Amp.ConnectionStateChanged -= OnConnectionStateChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnZoneUpdated(object? sender, ZoneStatus status) => InvokeAsync(StateHasChanged);
+    private void OnConnectionStateChanged(object? sender, ConnectionState state) => InvokeAsync(StateHasChanged);
+
+    private void Toggle(int zone)
+    {
+        if (Sessions.Contains(zone))
+            Sessions.Release(zone);
+        else
+            Sessions.Add(zone);
+    }
+}

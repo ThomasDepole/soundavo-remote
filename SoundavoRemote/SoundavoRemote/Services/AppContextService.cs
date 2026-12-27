@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using SoundavoRemote.Models;
 using SoundavoRemote.Utils;
 
 namespace SoundavoRemote.Services
@@ -15,6 +16,7 @@ namespace SoundavoRemote.Services
         public List<string> ZoneNames { get; set; } = new();
         public List<int> ZoneGains { get; set; } = new();
         public bool GainEnabled { get; set; } = true;
+        public List<ZoneGroup> Groups { get; set; } = new();
     }
 
     public class AppContextService
@@ -106,6 +108,28 @@ namespace SoundavoRemote.Services
         {
             //replaced rather than edited, because the amp worker reads it from another thread
             Current.ZoneGains = gains.Select(g => Math.Clamp(g, 0, VolumeUtils.MaxGain)).ToList();
+            ContextUpdated?.Invoke(this, Current);
+            _ = Save();
+        }
+
+        public void AddGroup(string name, IEnumerable<int> zones)
+        {
+            var id = Current.Groups.Select(g => g.Id).DefaultIfEmpty().Max() + 1;
+            Current.Groups.Add(new ZoneGroup { Id = id, Name = name, Zones = zones.Order().ToList() });
+            ContextUpdated?.Invoke(this, Current);
+            _ = Save();
+        }
+
+        public void SetGroupZones(int groupId, IEnumerable<int> zones)
+        {
+            Current.Groups.First(g => g.Id == groupId).Zones = zones.Order().ToList();
+            ContextUpdated?.Invoke(this, Current);
+            _ = Save();
+        }
+
+        public void RemoveGroup(int groupId)
+        {
+            Current.Groups.RemoveAll(g => g.Id == groupId);
             ContextUpdated?.Invoke(this, Current);
             _ = Save();
         }

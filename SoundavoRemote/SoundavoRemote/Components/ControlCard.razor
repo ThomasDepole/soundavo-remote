@@ -1,0 +1,106 @@
+@inject IAmplifierControlService Amp
+
+@* The card for All, a group or the listening session. Shown on the page and again as the header of its sheet. *@
+
+<div class="zone-control @CssClass @(InSheet ? "expanded" : "")">
+    <div class="background"></div>
+    <div class="volumn-background @(TouchActive ? "active" : "")" style="width: @(_volume)%"></div>
+    <div class="info @(Action != null ? "has-action" : "")" @onclick="OnOpen">
+        <div class="zone-name">@Name</div>
+        <div class="zone-source">@Detail</div>
+    </div>
+    @if (Action != null)
+    {
+        <div class="action">@Action</div>
+    }
+    else if (ShowSwitch)
+    {
+        <div class="power-switch">
+            <MudSwitch Size="Size.Large" Class="control" T="bool" Checked="_power" CheckedChanged="TogglePower" aria-label="@($"{Name} power")" />
+        </div>
+    }
+    else if (StateText != null)
+    {
+        <div class="state">@StateText</div>
+    }
+    @if (ShowSlider)
+    {
+        <div class="slider @(TouchActive ? "active" : "")">
+            <MudSlider Size="Size.Large"
+                       Color="SliderColor"
+                       Min="1" Max="100"
+                       T="int"
+                       Value="_volume"
+                       ValueChanged="ChangeVolume"
+                       aria-label="@($"{Name} volume")"
+                       @ontouchstart="() => TouchActive = true"
+                       @ontouchend="() => TouchActive = false"
+                       @ontouchcancel="() => TouchActive = false" />
+        </div>
+    }
+</div>
+
+@code {
+    private const int MaxVolumeChange = 6;
+
+    [Parameter] public string Name { get; set; } = string.Empty;
+    [Parameter] public string Detail { get; set; } = string.Empty;
+    [Parameter] public string CssClass { get; set; } = string.Empty;
+    [Parameter] public bool InSheet { get; set; }
+    [Parameter] public EventCallback OnOpen { get; set; }
+
+    [Parameter] public bool ShowSwitch { get; set; }
+    [Parameter] public bool Power { get; set; }
+    [Parameter] public EventCallback<bool> PowerChanged { get; set; }
+    /// <summary>Shown where the switch would be when there is none.</summary>
+    [Parameter] public string? StateText { get; set; }
+    /// <summary>Replaces the switch, e.g. with a button.</summary>
+    [Parameter] public RenderFragment? Action { get; set; }
+
+    [Parameter] public bool ShowSlider { get; set; } = true;
+    [Parameter] public Color SliderColor { get; set; } = Color.Warning;
+    [Parameter] public int Volume { get; set; }
+    [Parameter] public EventCallback<int> VolumeChanged { get; set; }
+
+    private bool _power;
+    private int _volume;
+    private bool TouchActive { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _power = Power;
+        _volume = Volume;
+
+        //the slider can go away while it is held, and then never reports the release
+        if (!ShowSlider)
+            TouchActive = false;
+    }
+
+    private async Task TogglePower(bool value)
+    {
+        if (_power == value) return;
+
+        //render the tap first; if the amp is offline, Blazor would otherwise see no change and leave the switch flipped
+        _power = value;
+        await Task.Yield();
+        await PowerChanged.InvokeAsync(value);
+    }
+
+    private async Task ChangeVolume(int value)
+    {
+        if (_volume == value) return;
+
+        if (Amp.ConnectionState != ConnectionState.Connected)
+        {
+            //render the drag first, then snap back; otherwise Blazor sees no change and leaves the slider there
+            _volume = value;
+            await Task.Yield();
+            _volume = Volume;
+            return;
+        }
+
+        //limits the jump when the slider is tapped
+        _volume = Math.Clamp(value, _volume - MaxVolumeChange, _volume + MaxVolumeChange);
+        await VolumeChanged.InvokeAsync(_volume);
+    }
+}

@@ -1,0 +1,106 @@
+@implements IDisposable
+@inject IAmplifierControlService Amp
+@inject AppContextService Context
+@inject ListeningSessionService Sessions
+@inject SourceNamesService SourceNames
+@inject ISnackbar Snackbar
+
+@Card(false)
+
+@if (Expanded)
+{
+    <ControlSheet Header="Card(true)" ShowSource="AnyOn" SelectedSource="CommonSource" SourceSelected="ChangeSource" OnClose="() => Expanded = false">
+        <Body>
+            <p class="note">Zones in this group.</p>
+            @foreach (var zone in Amp.GetStatus())
+            {
+                var number = zone.ZoneNumber;
+                <ZoneRow @key="number" ZoneNumber="number" Selected="Group.Zones.Contains(number)" OnToggle="() => ToggleMember(number)"
+                         Detail="@($"{(Sessions.Contains(number) ? "In session · " : "")}{SourceNames.Describe(zone)}")" />
+            }
+            <button type="button" class="wide" @onclick="() => Deleting = true">Delete group</button>
+        </Body>
+    </ControlSheet>
+}
+
+@if (Deleting)
+{
+    <Popup Title="@($"Delete {Group.Name}?")" OnCancel="() => Deleting = false">
+        <ChildContent>
+            <p>The zones keep their current settings.</p>
+        </ChildContent>
+        <Actions>
+            <button type="button" @onclick="() => Deleting = false">Cancel</button>
+            <button type="button" class="main" @onclick="() => Context.RemoveGroup(Group.Id)">Delete</button>
+        </Actions>
+    </Popup>
+}
+
+@code {
+    [Parameter, EditorRequired] public ZoneGroup Group { get; set; } = default!;
+
+    private RenderFragment Card(bool inSheet) =>
+        @<ControlCard Name="@Group.Name" Detail="@Detail" InSheet="inSheet" OnOpen="() => Expanded = true"
+                      CssClass="@(Zones.Count == 0 ? "in-session" : AnyOn ? "powered" : "")"
+                      ShowSwitch="Zones.Count > 0" Power="AnyOn" PowerChanged="TogglePower"
+                      ShowSlider="AnyOn" Volume="@(ZonesOn.Select(z => z.VolumnPercent).DefaultIfEmpty().Max())" VolumeChanged="ChangeVolume" />;
+
+    private bool Expanded { get; set; }
+    private bool Deleting { get; set; }
+
+    //the listening session controls its own zones, so the group leaves them alone
+    private List<ZoneStatus> Zones => Amp.GetStatus()
+        .Where(z => Group.Zones.Contains(z.ZoneNumber) && !Sessions.Contains(z.ZoneNumber))
+        .ToList();
+    private List<ZoneStatus> ZonesOn => Zones.Where(z => z.PowerOn).ToList();
+    private bool AnyOn => ZonesOn.Count > 0;
+    private int? CommonSource => SourceNamesService.CommonSource(ZonesOn);
+
+    private string Detail
+    {
+        get
+        {
+            var total = Group.Zones.Count;
+            var inSession = total - Zones.Count;
+            if (inSession == total)
+                return "In the listening session";
+
+            var detail = AnyOn
+                ? $"{ZonesOn.Count} of {total} on · {SourceNames.Describe(CommonSource)}"
+                : $"{(total == 1 ? "1 zone" : $"{total} zones")}, off";
+            return inSession > 0 ? $"{detail} · {inSession} in session" : detail;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Sessions.Changed += OnChanged;
+        Amp.ZoneUpdated += OnZoneUpdated;
+    }
+
+    public void Dispose()
+    {
+        Sessions.Changed -= OnChanged;
+        Amp.ZoneUpdated -= OnZoneUpdated;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnZoneUpdated(object? sender, ZoneStatus status) => InvokeAsync(StateHasChanged);
+
+    private void TogglePower(bool on) => Request(Zones, on ? AmpCommandAction.PowerOn : AmpCommandAction.PowerOff);
+    private void ChangeVolume(int percent) => Request(ZonesOn, AmpCommandAction.Volumn, percent);
+    private void ChangeSource(int source) => Request(ZonesOn, AmpCommandAction.Source, source);
+
+    private void Request(List<ZoneStatus> zones, AmpCommandAction action, int value = 0) =>
+        Amp.Request(zones.Select(z => new AmpCommand(z.ZoneNumber, action, value)).ToList());
+
+    private void ToggleMember(int zone)
+    {
+        if (!Group.Zones.Contains(zone))
+            Context.SetGroupZones(Group.Id, Group.Zones.Append(zone));
+        else if (Group.Zones.Count > 1)
+            Context.SetGroupZones(Group.Id, Group.Zones.Where(z => z != zone));
+        else
+            Snackbar.Add("A group needs at least one zone.");
+    }
+}

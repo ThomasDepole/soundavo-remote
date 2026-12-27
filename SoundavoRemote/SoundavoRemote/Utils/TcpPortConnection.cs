@@ -77,9 +77,14 @@ namespace SoundavoRemote.Utils
                         var s = Encoding.ASCII.GetString(receiveBuffer, 0, receivedBytes);
                         sb.Append(s);
 
-                        var matches = match.Matches(sb.ToString());
-                        if (matches.Count == expectedLinesOfResponse + 1)
+                        //the amp repeats the command before its reply; anything earlier is left over from
+                        //another command, even one sent on a previous connection
+                        var echo = sb.ToString().LastIndexOf(data, StringComparison.Ordinal);
+                        if (echo >= 0 && match.Matches(sb.ToString(), echo).Count >= expectedLinesOfResponse + 1)
+                        {
+                            sb.Remove(0, echo);
                             break;
+                        }
                     }
                 }
                 catch (SocketException)
@@ -88,9 +93,8 @@ namespace SoundavoRemote.Utils
                 }
             }
 
-            //If we're not expecting anything back, give it some breathing room for the next command.
-            if (expectedLinesOfResponse == 0)
-                Thread.Sleep(SleepTime);
+            //Give the amp some breathing room before the next command. It can miss one that arrives too soon.
+            Thread.Sleep(SleepTime);
 
             //Ditch the # deliminator
             var response = sb.ToString().Replace("#", "");  // at this point you should have all the data that

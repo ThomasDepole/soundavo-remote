@@ -204,6 +204,11 @@ This document provides a comprehensive reference for the serial communication pr
 >1600000000161107100301\r\n
 ```
 
+**Observed on a real amp (WS66i, December 2026):**
+- A full reply takes about 200-240 ms and arrives in small pieces.
+- If a client disconnects during a reply, the rest of it is sent to the next connection, ahead of the new reply. The zones can then appear out of order (5, 6, 1, 2, 3, 4), so only read what follows the `?10` echo and sort by zone number.
+- Status lines and command echoes can run together. Ignore any line that isn't complete.
+
 **Status Line Format Breakdown:**
 Each line represents one zone with a compact numeric format:
 

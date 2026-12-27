@@ -13,7 +13,8 @@ namespace SoundavoRemote.Services
 
         public void SetStatuses(List<ZoneStatus> zoneStatuses)
         {
-            _zoneStatuses = zoneStatuses; 
+            //the amp doesn't always report its zones in order
+            _zoneStatuses = zoneStatuses.OrderBy(z => z.ZoneNumber).ToList();
         }
 
         private  List<ZoneStatus> GetStatuses()

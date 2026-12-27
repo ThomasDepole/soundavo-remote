@@ -22,17 +22,18 @@ The solution is `SoundavoRemote/SoundavoRemote.sln`. The project folder is `Soun
   - `IAmplifierControlService.cs` - interface used by pages.
   - `MockedAmpControlService.cs` - offline mock (not registered).
   - `NetworkDiscoveryService.cs` - subnet ping + TCP scan for amps on port 8080.
-  - `AppContextService.cs` - persisted app state (`AmpIP`, zone names, gains).
+  - `AppContextService.cs` - persisted app state (`AmpIP`, zone names, gains, groups).
   - `ZoneNameService.cs`, `SourceNamesService.cs` - custom labels.
   - `GainWizardService.cs` - "Set up by ear" on the gain page. Stores what was playing (`gainwizard_restore`), silences the zones, then restores on save or cancel. If it can't (app killed, amp offline), `Pages/Index.razor` offers to restore.
-  - `BackButtonService.cs` - lets an open `ControlSheet` or `GainWizard` take the Android back button; `Platforms/Android/MainActivity.cs` asks it before the web view.
+  - `ListeningSessionService.cs` - the one active listening session (`listening_session` in storage). Compares what its zones report with the session's volume and source, and ends it when they are all off.
+  - `BackButtonService.cs` - lets an open `ControlSheet`, `Popup` or `GainWizard` take the Android back button; `Platforms/Android/MainActivity.cs` asks it before the web view.
   - `StorageService.cs` - wraps MAUI `SecureStorage` + Newtonsoft JSON.
   - `ZoneStatusCache.cs` - in-memory status. **Contains hard-coded fake zones**, see Known issues.
-- `Utils/TcpPortConnection.cs` - socket wrapper (send `data + "\r"`, read until expected line count, strip `#`).
+- `Utils/TcpPortConnection.cs` - socket wrapper (send `data + "\r"`, read the expected number of lines after the command's echo, strip `#`).
 - `Utils/VolumeUtils.cs` - percent (0-100) <-> amp volume (0-38), and `ApplyGain`/`RemoveGain`.
-- `Models/` - `AmpCommand` (+ `AmpCommandAction` enum), `DiscoveredAmplifier`.
+- `Models/` - `AmpCommand` (+ `AmpCommandAction` enum), `DiscoveredAmplifier`, `ZoneGroup`, `ListeningSession`.
 - `Pages/` - routes: `/` (Index, zone control), `/changeampconnection` (discovery + manual IP), `/Presets` (stub), `/GainSettings` (zone gains and the wizard), `/settings`, `/settings/zonenames`, `/settings/sourcenames`.
-- `Components/` - `ZoneControl`, `GroupedControl` (master controls), `ControlSheet` (fullscreen controls opened by tapping a zone or Master; shows the source cards while the source slider is held and raises `SourceSelected` once, on release), `SheetSlider`, `GainBar` (real volume under the slider), `ZoneGainControl`, `GainStepper`, `GainWizard`, `ConnectionStatus`, `NavItem`.
+- `Components/` - `ZoneControl`, `TopControl` (shows `SessionControl` while a session is active, otherwise `AllControl`), `GroupControl`, `ControlCard` (the card those three share), `ZoneRow` (a zone to tick in their sheets), `Popup`, `ControlSheet` (fullscreen controls opened by tapping a card; sits at the top when it has a `Body`, otherwise at the bottom; shows the source cards while the source slider is held and raises `SourceSelected` once, on release), `SheetSlider`, `GainBar` (real volume under the slider), `ZoneGainControl`, `GainStepper`, `GainWizard`, `ConnectionStatus`, `NavItem`.
 - `Shared/` - `MainLayout`, `BottomNav`, `SurveyPrompt` (template leftover).
 - `Platforms/` - per-OS entry points and manifests (Android, iOS, MacCatalyst, Windows, Tizen).
 - `Data/` - template leftovers (`WeatherForecastService`). Safe to delete if unused.
@@ -58,9 +59,11 @@ Full detail is in `SERIAL_PROTOCOL_REFERENCE.md`. The rules that matter most:
 - Status: send `?10\r`. Response is `>` + zone lines. Index positions (0-based in code): zone `[2]`, power `[6]`, mute `[8]`, volume `[11..12]`, treble `[13..14]`, bass `[15..16]`, balance `[17..18]`, source `[19..20]`, keypad `[22]`. Bass and treble are stored as `value - 7` for display (-7..+7 dB), and balance as `value - 10` (-10 left..+10 right).
 - Volume: the amp uses 0-38 raw. The UI uses 0-100%. Convert with `VolumeUtils` (`PercentToVolume`, `VolumeToPercent`). Do not hand-roll the math.
 - Gain: each zone has a gain of 0 to +10 amp steps, stored in `AppContext.ZoneGains`. Output is `min(38, set + gain)`, and 0 stays 0. It only goes up, so the loudest zone stays at 0 and quiet levels stay matched. Only `GenericAmplifierControlService` applies it. `ZoneStatus.Volume` is the amp's real volume; `SetVolume`/`VolumnPercent` is what the user set, which the amp doesn't know. A poll changes `SetVolume` only when the amp's volume moved on its own (keypad or another app). `AppContext.GainEnabled` is the on/off toggle on the gain page: use `GetZoneGain` for the gain in effect and `GetSavedZoneGain` for the setting. `AmpCommandAction.OutputVolume` bypasses gain, for the wizard.
+- All, groups and sessions: All only controls zones that are on and can't turn zones on, so it never starts one nobody asked for (zone 4 is outside). A group is a saved set of zones with no state of its own. There is one listening session at a time; its zones are locked on the home page and groups skip them. A session is out of sync when its zones that are on differ in set volume or source. Zones turned off, and bass, treble and balance, don't count.
 - Expanded systems: controller = `(zone - 1) / 6`, local zone = `(zone - 1) % 6 + 1`. The code supports this in `GenericAmplifierControlService`, but the UI only connects to one port (8080) today.
 - Responses end with `\r\n`. A `#` can appear in responses and is stripped in `TcpPortConnection`.
-- Commands are sent with a 50 ms sleep when no response is expected. Don't remove it casually; the amp drops commands sent too fast.
+- There is a 50 ms sleep after every command and status query. Don't remove it casually; the amp drops commands sent too fast.
+- A command isn't trusted until a status reply shows it. The worker loop keeps the requested value on screen and sends the command again, up to 6 times over about 4 seconds (`ConfirmCommands`), then the amp's own value wins. Balance is not checked.
 
 ## Conventions
 
@@ -86,10 +89,11 @@ These are current behaviour, not design. Check before assuming a feature works.
 6. **`TcpPortConnection.IsConnected` is unreliable.** It can stay true after the peer drops. The service ignores it and treats a short status reply as a lost connection.
 7. **Discovery is /24-only and broad.** `IsPrivateNetwork` matches every `172.*` address, not only 172.16-31. Any non-/24 mask is treated as /24. It pings then TCP-probes 254 hosts per subnet.
 8. **Port is hard-coded.** `Pages/Index.razor` calls `SetAddress(ip, 8080)`. Discovery and manual connection also assume 8080.
-9. **Docs overstate some features.** `TECHNICAL_DOCUMENTATION.md` mentions rate-limiting volume changes, "secure local storage" as a guarantee, and fallback cache behaviour. Only the 50 ms sleep and `SecureStorage` exist in code.
+9. **Docs overstate some features.** `TECHNICAL_DOCUMENTATION.md` mentions rate-limiting volume changes, "secure local storage" as a guarantee, and fallback cache behaviour. Only the 50 ms sleep, the command resend and `SecureStorage` exist in code.
 10. **Template leftovers.** `Data/WeatherForecastService.cs`, `Shared/SurveyPrompt.razor` and the Weather page are unused scaffolding.
 11. **Balance status is unconfirmed on hardware.** Positions `[17..18]` are inferred from the sample replies (all `10`, center). If a real amp doesn't report balance there, the slider will jump back after the next poll.
 12. **Zone-to-controller routing is untested.** The multi-controller code path has not been exercised against hardware.
+13. **Sessions and groups are per phone.** Sessions have been used on the owner's amp; how well resending works was only measured on a fake one. The amp doesn't know about sessions, so another phone doesn't show its zones as locked, and its changes look like keypad changes.
 
 ## Working agreements for this repo
 
